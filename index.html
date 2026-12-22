@@ -753,7 +753,7 @@
 
     .poster-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 10px;
@@ -763,6 +763,9 @@
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding-top: 2px;
     }
     .poster-tags {
       display: flex;
@@ -2525,9 +2528,12 @@
         spawnFloatingText(orbCX, orbCY - orbBaseR * 0.38, `${mat.name} 拉满 +${burstPts}`, 'perfect');
       }
 
-      logEvent('orb_complete', { id: mat.id, rarity: mat.rarity, bonus: burstPts, chain: wasChain });
+      logEvent('orb_complete', { id: mat.id, rarity: mat.rarity, bonus: burstPts, chain: wasChain && game.chainCooldown <= 0 });
 
-      if (wasChain) triggerChainReaction();
+      if (wasChain && game.chainCooldown <= 0) {
+        triggerChainReaction();
+        game.nextIsChain = false;
+      }
 
       // Advance to pre-previewed next nebula gel with elastic spring pop
       game.currentMat = game.nextMat;
@@ -3698,12 +3704,13 @@
 
       ctx.restore(); // End clip
 
-      // Pass 7: Fresnel Luminous Glass Edge Rim
-      ctx.globalAlpha = 0.82;
+      // Pass 7: Re-trace outer soft-body contour for crisp Fresnel Luminous Glass Edge Rim
+      traceOrbPath(cx, cy, R, t, pullAng, pullAmt);
+      ctx.globalAlpha = 0.85;
       const rimGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-      rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      rimGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.18)');
-      rimGrad.addColorStop(1, mat.metallic ? 'rgba(255, 240, 188, 0.85)' : 'rgba(180, 220, 255, 0.56)');
+      rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+      rimGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.22)');
+      rimGrad.addColorStop(1, mat.metallic ? 'rgba(255, 240, 188, 0.88)' : 'rgba(180, 220, 255, 0.62)');
       ctx.strokeStyle = rimGrad;
       ctx.lineWidth = 2.2;
       ctx.stroke();
