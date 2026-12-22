@@ -1,0 +1,3907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0F1219" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='32%25' cy='28%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23D6EEFF'/%3E%3Cstop offset='52%25' stop-color='%235B9EE8'/%3E%3Cstop offset='100%25' stop-color='%231C3564'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23g)'/%3E%3Cellipse cx='24' cy='21' rx='11' ry='5.5' transform='rotate(-26 24 21)' fill='rgba(255,255,255,0.72)'/%3E%3C/svg%3E" />
+  <title>Nebula · 星云捏捏</title>
+  <style>
+    :root {
+      --bg-top: #0E1118;
+      --bg-mid: #141924;
+      --bg-bot: #1A202E;
+      --ink-primary: #F5F7FB;
+      --ink-secondary: rgba(235, 241, 255, 0.64);
+      --ink-tertiary: rgba(235, 241, 255, 0.38);
+      --glass-bg: rgba(30, 35, 48, 0.56);
+      --glass-bg-strong: rgba(28, 33, 46, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.24);
+      --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      --accent: #6EB8FF;
+      --accent-soft: rgba(110, 184, 255, 0.18);
+      --gold-grad: linear-gradient(135deg, #F6DDA2 0%, #D4A143 44%, #FAEAC2 68%, #A8761F 100%);
+      --gold-ink: #342204;
+      --danger: #FF5D57;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
+      color: var(--ink-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    #feverAura {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      box-shadow: inset 0 0 72px rgba(212, 161, 67, 0.42), inset 0 0 18px rgba(246, 221, 162, 0.55);
+      transition: opacity 320ms var(--ease-out);
+    }
+    #feverAura.active { opacity: 1; }
+    #feverAura.urgent {
+      box-shadow: inset 0 0 64px rgba(255, 93, 87, 0.38), inset 0 0 16px rgba(255, 138, 132, 0.46);
+      opacity: 1;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) 0 calc(14px + var(--safe-left));
+      pointer-events: none;
+    }
+
+    .glass-pill {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), var(--glass-inset);
+      border-radius: 22px;
+    }
+
+    .score-pill {
+      justify-self: start;
+      padding: 8px 15px 9px;
+      min-width: 108px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      transform-origin: left center;
+      transition: transform 220ms var(--spring);
+    }
+    .score-pill.bump { transform: scale(1.06); }
+    .hud-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--ink-secondary);
+      line-height: 1.1;
+    }
+    .score-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      color: var(--ink-primary);
+    }
+
+    .timer-pill {
+      justify-self: center;
+      padding: 9px 18px;
+      min-width: 96px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border-radius: 24px;
+      transform-origin: center center;
+      transition: transform 220ms var(--spring), background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
+    }
+    .timer-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--ink-primary);
+      transition: color 200ms var(--ease-out);
+    }
+    .timer-pill.urgent {
+      background: rgba(66, 22, 24, 0.78);
+      border-color: rgba(255, 93, 87, 0.48);
+    }
+    .timer-pill.urgent .timer-value { color: #FF7B76; }
+    .timer-pill.pulse { transform: scale(1.16); }
+    .timer-pill.overtime {
+      background: rgba(62, 48, 22, 0.78);
+      border-color: rgba(246, 221, 162, 0.55);
+    }
+    .timer-pill.overtime .timer-value { color: #FAEAC2; }
+
+    .hud-right {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      box-shadow: var(--glass-shadow), var(--glass-inset);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-primary);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 180ms var(--spring), opacity 180ms var(--ease-out);
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.muted { color: var(--ink-tertiary); }
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Dynamic Island Toast */
+    .island-wrap {
+      position: fixed;
+      top: calc(74px + var(--safe-top));
+      left: 0;
+      right: 0;
+      z-index: 12;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      padding: 0 18px;
+    }
+    .island-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(244, 247, 255, 0.92);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      color: #13161E;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      opacity: 0;
+      transform: translateY(-10px) scale(0.86);
+      transition: opacity 240ms var(--ease-out), transform 320ms var(--spring);
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .island-pill.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .island-pill.gold {
+      background: var(--gold-grad);
+      color: var(--gold-ink);
+      box-shadow: 0 12px 32px rgba(212, 161, 67, 0.34), inset 0 1px 0 rgba(255, 250, 232, 0.85);
+    }
+    .island-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2C78D4;
+      flex-shrink: 0;
+    }
+    .island-pill.gold .island-dot {
+      background: #5E3D07;
+    }
+
+    /* Live Combo Centerpiece */
+    .combo-stage {
+      position: fixed;
+      top: calc(116px + var(--safe-top));
+      left: 0;
+      right: 0;
+      z-index: 9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px) scale(0.92);
+      transition: opacity 220ms var(--ease-out), transform 280ms var(--spring);
+    }
+    .combo-stage.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .combo-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .combo-num {
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: var(--ink-primary);
+      text-shadow: 0 4px 20px rgba(110, 184, 255, 0.32);
+      transform-origin: center bottom;
+      transition: transform 180ms var(--spring);
+    }
+    .combo-num.pop { transform: scale(1.18); }
+    .combo-stage.fever .combo-num {
+      background: var(--gold-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(212, 161, 67, 0.4));
+    }
+    .combo-unit {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+    .mult-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(110, 184, 255, 0.16);
+      border: 1px solid rgba(110, 184, 255, 0.38);
+      color: #9DD1FF;
+      transform: translateY(-4px);
+    }
+    .combo-stage.fever .mult-pill {
+      background: var(--gold-grad);
+      border-color: rgba(255, 245, 214, 0.8);
+      color: var(--gold-ink);
+    }
+    .combo-bar-track {
+      margin-top: 6px;
+      width: 112px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .combo-bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #5BA8FF, #A4D4FF);
+      transform-origin: left center;
+      transform: scaleX(1);
+    }
+    .combo-stage.fever .combo-bar-fill { background: var(--gold-grad); }
+
+    /* Risk Sprint Banner */
+    .risk-banner {
+      position: fixed;
+      top: calc(166px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      z-index: 11;
+      pointer-events: none;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: var(--gold-grad);
+      box-shadow: 0 10px 26px rgba(168, 118, 31, 0.36);
+      color: var(--gold-ink);
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 220ms var(--ease-out), transform 280ms var(--spring);
+      white-space: nowrap;
+    }
+    .risk-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Right-edge Slim Ghost Record Ruler */
+    .ghost-ruler {
+      position: fixed;
+      right: calc(10px + var(--safe-right));
+      top: 30%;
+      height: 38%;
+      width: 56px;
+      z-index: 8;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      opacity: 0;
+      transition: opacity 280ms var(--ease-out);
+    }
+    .ghost-ruler.visible { opacity: 1; }
+    .ghost-track {
+      position: relative;
+      width: 6px;
+      height: 100%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      margin-right: 4px;
+    }
+    .ghost-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #8CC8FF, rgba(110, 184, 255, 0.35));
+      transition: height 140ms var(--ease-out);
+    }
+    .ghost-ruler.surpassed .ghost-fill { background: var(--gold-grad); }
+    .ghost-marker {
+      position: absolute;
+      right: 0;
+      top: -32px;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: rgba(30, 35, 48, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      text-align: right;
+      line-height: 1.2;
+    }
+    .ghost-ruler.surpassed .ghost-marker {
+      background: rgba(58, 44, 18, 0.88);
+      border-color: rgba(246, 221, 162, 0.45);
+      color: #FAEAC2;
+    }
+    .ghost-tick {
+      position: absolute;
+      top: 12%;
+      right: -3px;
+      width: 12px;
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    /* Bottom Progress & Next-Hook Dock */
+    .bottom-dock {
+      position: fixed;
+      left: calc(16px + var(--safe-left));
+      right: calc(16px + var(--safe-right));
+      bottom: calc(16px + var(--safe-bottom));
+      z-index: 9;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nearmiss-banner {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(34, 42, 60, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(110, 184, 255, 0.42);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+      font-size: 13px;
+      font-weight: 700;
+      color: #B4DAFF;
+      opacity: 0;
+      transform: translateY(8px) scale(0.92);
+      transition: opacity 200ms var(--ease-out), transform 280ms var(--spring);
+    }
+    .nearmiss-banner.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .progress-card {
+      width: 100%;
+      max-width: 380px;
+      padding: 11px 15px 12px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .orb-identity {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .swatch-orb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.65), 0 0 10px rgba(110, 184, 255, 0.35);
+    }
+    .orb-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .next-hook {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      opacity: 0;
+      transform: translateX(6px);
+      transition: opacity 240ms var(--ease-out), transform 280ms var(--spring);
+      white-space: nowrap;
+    }
+    .next-hook.show { opacity: 1; transform: translateX(0); }
+    .next-hook-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.8);
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .progress-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #5BA8FF, #A8D7FF);
+      transition: width 160ms var(--spring);
+      overflow: hidden;
+    }
+    .progress-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.6) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: shimmer 1.8s infinite linear;
+    }
+    @keyframes shimmer { to { transform: translateX(100%); } }
+
+    /* Modals (Greedy Choice & Overtime Revive) */
+    .modal-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 20px calc(16px + var(--safe-right)) calc(26px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      background: rgba(8, 10, 16, 0.48);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms var(--ease-out);
+    }
+    .modal-layer.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .decision-card {
+      width: 100%;
+      max-width: 390px;
+      padding: 22px 20px 20px;
+      border-radius: 28px;
+      background: rgba(26, 31, 43, 0.88);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.55), var(--glass-inset);
+      transform-origin: center bottom;
+      transform: translateY(28px) scale(0.92);
+      transition: transform 360ms var(--spring);
+    }
+    .modal-layer.open .decision-card {
+      transform: translateY(0) scale(1);
+    }
+    .decision-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+      text-align: center;
+    }
+    .decision-sub {
+      margin: 8px 0 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      text-align: center;
+    }
+    .decision-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-glass {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      min-height: 58px;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 180ms var(--spring), opacity 180ms var(--ease-out);
+    }
+    .btn-glass:active { transform: scale(0.96); }
+    .btn-safe {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--ink-primary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .btn-gold {
+      background: var(--gold-grad);
+      border-color: rgba(255, 246, 222, 0.6);
+      color: var(--gold-ink);
+      box-shadow: 0 12px 28px rgba(168, 118, 31, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+    .btn-primary-light {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E9EEF8 100%);
+      border-color: rgba(255, 255, 255, 0.95);
+      color: #10131A;
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+    .btn-sub {
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0.82;
+    }
+
+    /* Revive Countdown Ring */
+    .revive-ring-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .revive-ring {
+      position: relative;
+      width: 66px;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .revive-ring svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+    }
+    .revive-count {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--ink-primary);
+    }
+    .revive-skip {
+      margin-top: 10px;
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    /* 30s Share Poster Screen */
+    .result-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      background: rgba(10, 13, 20, 0.78);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 280ms var(--ease-out);
+    }
+    .result-layer.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .poster-shell {
+      width: 100%;
+      max-width: 392px;
+      max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transform: translateY(20px) scale(0.95);
+      transition: transform 380ms var(--spring);
+    }
+    .result-layer.open .poster-shell {
+      transform: translateY(0) scale(1);
+    }
+
+    .poster-card {
+      position: relative;
+      border-radius: 28px;
+      padding: 18px 18px 16px;
+      background: linear-gradient(165deg, rgba(36, 42, 58, 0.92) 0%, rgba(22, 26, 37, 0.92) 58%, rgba(16, 19, 28, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      overflow: hidden;
+    }
+    .poster-card::before {
+      content: "";
+      position: absolute;
+      top: -64px;
+      right: -52px;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(110, 184, 255, 0.24) 0%, rgba(110, 184, 255, 0) 70%);
+      pointer-events: none;
+    }
+    .poster-card.record::before {
+      background: radial-gradient(circle, rgba(212, 161, 67, 0.34) 0%, rgba(212, 161, 67, 0) 70%);
+    }
+
+    .poster-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .poster-brand {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-secondary);
+    }
+    .poster-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .poster-seal {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink-secondary);
+    }
+    .poster-seal.daily {
+      background: rgba(110, 184, 255, 0.18);
+      color: #B4DAFF;
+      border: 1px solid rgba(110, 184, 255, 0.28);
+    }
+    .poster-seal.secret {
+      background: linear-gradient(135deg, #DDF4FF, #C3B2FF, #F8D4EC);
+      color: #1D1833;
+    }
+
+    .poster-score-wrap {
+      text-align: center;
+      padding: 2px 0 10px;
+    }
+    .poster-score {
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      color: var(--ink-primary);
+    }
+    .poster-card.record .poster-score {
+      background: var(--gold-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .poster-title-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .poster-rank {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+    .poster-delta {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--ink-secondary);
+    }
+    .poster-delta.new-record {
+      background: var(--gold-grad);
+      color: var(--gold-ink);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 6px 0 12px;
+    }
+    .metric-cell {
+      padding: 9px 8px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+    }
+    .metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+      line-height: 1.15;
+    }
+    .metric-lbl {
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .codex-box {
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 10px;
+    }
+    .codex-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      margin-bottom: 8px;
+    }
+    .codex-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px 6px;
+    }
+    .codex-grid.has-secret {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .codex-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .codex-orb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      position: relative;
+    }
+    .codex-orb.locked {
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.34);
+      border: 1px dashed rgba(255, 255, 255, 0.2);
+    }
+    .codex-orb.unlocked {
+      box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.65), 0 4px 12px rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+    }
+    .codex-orb.new-unlock::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 1.5px solid #151923;
+    }
+    .codex-name {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .codex-hint {
+      margin-top: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      text-align: center;
+    }
+
+    .ach-strip {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .ach-strip.has-items { display: flex; }
+    .ach-pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(212, 161, 67, 0.16);
+      border: 1px solid rgba(246, 221, 162, 0.38);
+      font-size: 11px;
+      font-weight: 700;
+      color: #F8E5B8;
+    }
+
+    .taunt-box {
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: rgba(245, 247, 251, 0.9);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .poster-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 220ms var(--ease-out), transform 240ms var(--ease-out);
+    }
+    .result-layer.screenshot-mode .poster-actions {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+    .btn-replay {
+      width: 100%;
+      min-height: 56px;
+      font-size: 17px;
+      border-radius: 20px;
+    }
+    .secondary-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-sec {
+      min-height: 48px;
+      font-size: 14px;
+      border-radius: 18px;
+      background: rgba(34, 40, 54, 0.84);
+      color: var(--ink-primary);
+      box-shadow: var(--glass-shadow), var(--glass-inset);
+    }
+
+    .screenshot-hint {
+      position: fixed;
+      bottom: calc(26px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 45;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(244, 247, 255, 0.92);
+      color: #10131A;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms var(--ease-out), transform 260ms var(--spring);
+      white-space: nowrap;
+    }
+    .result-layer.screenshot-mode .screenshot-hint {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-height: 700px) {
+      .poster-card { padding: 14px 14px 12px; }
+      .poster-score { font-size: 42px; }
+      .metrics-grid { margin: 4px 0 8px; }
+      .codex-box { padding: 8px 10px; margin-bottom: 8px; }
+      .btn-replay { min-height: 50px; }
+      .btn-sec { min-height: 44px; }
+      .combo-stage { top: calc(104px + var(--safe-top)); }
+      .combo-num { font-size: 32px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .progress-fill::after { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="星云捏捏互动舞台"></canvas>
+  <div id="feverAura"></div>
+
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div id="scorePill" class="glass-pill score-pill">
+      <span class="hud-label">得分</span>
+      <span id="scoreVal" class="score-value tabular">0</span>
+    </div>
+
+    <div id="timerPill" class="glass-pill timer-pill">
+      <span class="hud-label" id="timerLabel">倒计时</span>
+      <span id="timerVal" class="timer-value tabular">30.0</span>
+    </div>
+
+    <div class="hud-right">
+      <button id="soundBtn" class="icon-btn" type="button" aria-label="声音开关">
+        <svg id="soundIconOn" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+          <path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"></path>
+        </svg>
+        <svg id="soundIconOff" viewBox="0 0 24 24" style="display:none;">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <line x1="22" y1="9" x2="16" y2="15"></line>
+          <line x1="16" y1="9" x2="22" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Dynamic Island Notification Pill -->
+  <div class="island-wrap">
+    <div id="islandPill" class="island-pill">
+      <span class="island-dot"></span>
+      <span id="islandText">拖拉星云凝胶至拉断</span>
+    </div>
+  </div>
+
+  <!-- Live Combo Display -->
+  <div id="comboStage" class="combo-stage">
+    <div class="combo-row">
+      <span id="comboNum" class="combo-num tabular">0</span>
+      <span class="combo-unit">连拉</span>
+      <span id="multPill" class="mult-pill tabular">×1.0</span>
+    </div>
+    <div class="combo-bar-track">
+      <div id="comboBarFill" class="combo-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- Active Greedy Risk Sprint Indicator -->
+  <div id="riskBanner" class="risk-banner tabular">冲双倍中 · 再拉 3 次</div>
+
+  <!-- Right-edge Slim Ghost Record Ruler -->
+  <aside id="ghostRuler" class="ghost-ruler">
+    <div class="ghost-track">
+      <div id="ghostFill" class="ghost-fill"></div>
+      <div class="ghost-tick"></div>
+    </div>
+    <div id="ghostMarker" class="ghost-marker tabular">段位差1,200</div>
+  </aside>
+
+  <!-- Bottom Progress & Next-Hook Bar -->
+  <footer class="bottom-dock">
+    <div id="nearMissBanner" class="nearmiss-banner tabular">差 1 拉爆星！</div>
+    <div class="glass-pill progress-card">
+      <div class="progress-header">
+        <div class="orb-identity">
+          <span id="orbSwatch" class="swatch-orb"></span>
+          <span id="orbName" class="orb-name">深海星云</span>
+        </div>
+        <div id="nextHook" class="next-hook">
+          <span>下一团</span>
+          <span id="nextHookDot" class="next-hook-dot"></span>
+          <span id="nextHookName">冰川银雾</span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Greedy Choice Modal -->
+  <section id="greedyModal" class="modal-layer" aria-hidden="true">
+    <div class="decision-card">
+      <h2 class="decision-title">手感拉满 · 贪心抉择</h2>
+      <p id="greedySub" class="decision-sub">已攒下奖池 +600 分。见好就收直接入账，或 4.5 秒内不断连拉爆 3 次冲双倍（断连清零）。</p>
+      <div class="decision-grid">
+        <button id="btnGreedySafe" class="btn-glass btn-safe" type="button">
+          <span>见好就收</span>
+          <span id="greedySafeVal" class="btn-sub tabular">稳拿 +600</span>
+        </button>
+        <button id="btnGreedyRisk" class="btn-glass btn-gold" type="button">
+          <span>冲双倍！</span>
+          <span id="greedyRiskVal" class="btn-sub tabular">连拉赢 +1,200</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3-Second Overtime / Revive Modal -->
+  <section id="reviveModal" class="modal-layer" aria-hidden="true">
+    <div class="decision-card">
+      <div class="revive-ring-wrap">
+        <div class="revive-ring">
+          <svg width="66" height="66" viewBox="0 0 66 66">
+            <circle cx="33" cy="33" r="28" stroke="rgba(255,255,255,0.12)" stroke-width="4.5" fill="none"></circle>
+            <circle id="reviveCircle" cx="33" cy="33" r="28" stroke="#E8BF68" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-dasharray="175.93" stroke-dashoffset="0"></circle>
+          </svg>
+          <span id="reviveCount" class="revive-count tabular">3</span>
+        </div>
+      </div>
+      <h2 class="decision-title">引力续命 · 极限加时</h2>
+      <p id="reviveSub" class="decision-sub">就差一点刷新成绩，立即追加 3 秒超新星冲刺时间！</p>
+      <button id="btnReviveGo" class="btn-glass btn-gold" style="width:100%;" type="button">
+        <span>+3 秒极限加时</span>
+        <span class="btn-sub">免费续命 · 延续当前弹性连击</span>
+      </button>
+      <button id="btnReviveSkip" class="revive-skip" type="button">直接查看成绩海报</button>
+    </div>
+  </section>
+
+  <!-- 30s End-of-Round Share Poster -->
+  <section id="resultLayer" class="result-layer" aria-hidden="true">
+    <div class="poster-shell">
+      <div id="posterCard" class="poster-card">
+        <div class="poster-top">
+          <span class="poster-brand">Nebula · 星云捏捏</span>
+          <div id="posterTags" class="poster-tags"></div>
+        </div>
+
+        <div class="poster-score-wrap">
+          <div id="posterScore" class="poster-score tabular">0</div>
+          <div class="poster-title-row">
+            <span id="posterRank" class="poster-rank">弹性拉丝小能手</span>
+            <span id="posterDelta" class="poster-delta tabular">首局建档成功</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <div id="metricCombo" class="metric-val tabular">0</div>
+            <div class="metric-lbl">最高连拉</div>
+          </div>
+          <div class="metric-cell">
+            <div id="metricRelease" class="metric-val tabular">0%</div>
+            <div class="metric-lbl">解压释放</div>
+          </div>
+          <div class="metric-cell">
+            <div id="metricBest" class="metric-val tabular">0</div>
+            <div class="metric-lbl">历史最高</div>
+          </div>
+        </div>
+
+        <div id="achStrip" class="ach-strip"></div>
+
+        <div class="codex-box">
+          <div class="codex-head">
+            <span>星云图鉴（跨局保存）</span>
+            <span id="codexCount" class="tabular">1 / 8</span>
+          </div>
+          <div id="codexGrid" class="codex-grid"></div>
+          <div id="codexHint" class="codex-hint"></div>
+        </div>
+
+        <div id="tauntBox" class="taunt-box"></div>
+      </div>
+
+      <div class="poster-actions">
+        <button id="btnReplay" class="btn-glass btn-primary-light btn-replay" type="button">再来一局</button>
+        <div class="secondary-actions">
+          <button id="btnCopy" class="btn-glass btn-sec" type="button">一键复制文案</button>
+          <button id="btnShot" class="btn-glass btn-sec" type="button">截图分享</button>
+        </div>
+      </div>
+    </div>
+    <div id="screenshotHint" class="screenshot-hint">纯净海报模式 · 手机直接截图，轻触退出</div>
+  </section>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+     * 1. FIXED GAMEPLAY CONSTANTS & PROBABILITIES
+     * ========================================================================= */
+    const CONFIG = {
+      ROUND_DURATION: 30.0,
+      OVERTIME_SECONDS: 3.0,
+      REVIVE_WINDOW: 3.0,
+      COMBO_TIMEOUT_BASE: 1.0,      // Idle > 1.0s resets combo
+      FEVER_THRESHOLD: 10,          // Combo >= 10 enters Fever (2x)
+      CRIT_PROB: 0.14,              // 14.0% stretch-snap critical x2
+      PROB_COMMON: 0.78,            // 78.0%
+      PROB_RARE: 0.175,             // 17.5% (includes Daily Exclusive)
+      PROB_LEGENDARY: 0.04,         // 4.0%
+      PROB_HIDDEN: 0.005,           // 0.5% (secret Primordial Opal)
+      PITY_STEP_RARE: 0.09,         // +9% Rare per non-rare orb
+      PITY_STEP_LEGENDARY: 0.025,   // +2.5% Legendary per non-rare orb
+      PITY_HARD_CAP: 4,             // 5th consecutive orb guarantees >= Rare
+      CHAIN_COOLDOWN: 6.0,          // 6s cooldown prevents chain farming
+      CHAIN_PROB: 0.26,             // 26% base Pulsar Chain Core chance
+      GREEDY_TRIGGER_TIME: 16.0,
+      GREEDY_RISK_SECONDS: 4.5,
+      GREEDY_RISK_PULLS: 3,
+      PULL_SNAP_DIST_BASE: 88,      // Drag distance (px) to snap elastic strand
+      PULL_COOLDOWN_MS: 160,
+      MAX_PARTICLES: 74,
+      MAX_DROPS: 8,
+      STORAGE_KEY: 'nebula_gel_save_v1'
+    };
+
+    /* =========================================================================
+     * 2. DAILY EXCLUSIVE GENERATOR (Deterministic by Local Date)
+     * ========================================================================= */
+    function getDailyExclusive() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const hash = (y * 372 + m * 31 + d) % 6;
+      const presets = [
+        { name: '寒霜星云', coreTop: '#E5F6FF', coreMid: '#6BB8EB', coreDeep: '#1E467A', sss: '#C2EBFF', caustic: 'rgba(107,184,235,0.42)', rim: '#F2FAFF', accent: '#75C3F6' },
+        { name: '玫瑰星云', coreTop: '#FFE4EE', coreMid: '#E384AB', coreDeep: '#6B2446', sss: '#FFD4E6', caustic: 'rgba(227,132,171,0.42)', rim: '#FFF2F7', accent: '#EC93B7' },
+        { name: '暮光星云', coreTop: '#FFEBD4', coreMid: '#E89B62', coreDeep: '#6E3516', sss: '#FFE0BD', caustic: 'rgba(232,155,98,0.42)', rim: '#FFF6EB', accent: '#F0A872' },
+        { name: '翡翠星云', coreTop: '#DEFFF0', coreMid: '#58C49B', coreDeep: '#154F3B', sss: '#C4FFE6', caustic: 'rgba(88,196,155,0.42)', rim: '#EEFFF8', accent: '#68D1A8' },
+        { name: '汐月星云', coreTop: '#EEF0FF', coreMid: '#8F9CEB', coreDeep: '#2C3475', sss: '#D8DDFF', caustic: 'rgba(143,156,235,0.42)', rim: '#F6F7FF', accent: '#9DA9F2' },
+        { name: '松石星云', coreTop: '#DCF9FA', coreMid: '#50BBC4', coreDeep: '#144C54', sss: '#C2F7FA', caustic: 'rgba(80,187,196,0.42)', rim: '#EFFDFE', accent: '#60C9D2' }
+      ];
+      const p = presets[hash];
+      return {
+        id: 'daily_today',
+        dateKey: key,
+        dateLabel: `${m}月${d}日限定`,
+        name: p.name,
+        short: '今日限定',
+        rarity: 'rare',
+        isDaily: true,
+        bonus: 520,
+        pullsBase: 4,
+        coreTop: p.coreTop,
+        coreMid: p.coreMid,
+        coreDeep: p.coreDeep,
+        sss: p.sss,
+        caustic: p.caustic,
+        rim: p.rim,
+        accent: p.accent,
+        metallic: false,
+        iridescent: false
+      };
+    }
+
+    const DAILY_ITEM = getDailyExclusive();
+
+    /* =========================================================================
+     * 3. COLLECTIBLE NEBULA GEL MATERIALS
+     * ========================================================================= */
+    const MATERIALS = [
+      {
+        id: 'abyss_sapphire', name: '深海星云', short: '深海', rarity: 'common', bonus: 180, pullsBase: 3,
+        coreTop: '#D9EEFF', coreMid: '#589BE8', coreDeep: '#183463', sss: '#A8D8FF',
+        caustic: 'rgba(88, 155, 232, 0.42)', rim: '#ECF6FF', accent: '#6EB8FF',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'glacier_silver', name: '冰川银雾', short: '银雾', rarity: 'common', bonus: 190, pullsBase: 3,
+        coreTop: '#F3F7FC', coreMid: '#9EB2C9', coreDeep: '#364357', sss: '#E4EEF9',
+        caustic: 'rgba(158, 178, 201, 0.36)', rim: '#FFFFFF', accent: '#B2C6DD',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'amber_dusk', name: '落日琥珀', short: '琥珀', rarity: 'common', bonus: 200, pullsBase: 3,
+        coreTop: '#FFE9C7', coreMid: '#E0974D', coreDeep: '#6B3B12', sss: '#FFD9A3',
+        caustic: 'rgba(224, 151, 77, 0.42)', rim: '#FFF6E8', accent: '#EAAC68',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'jade_aurora', name: '翠影极光', short: '翠影', rarity: 'common', bonus: 210, pullsBase: 4,
+        coreTop: '#D6FCEB', coreMid: '#4FB896', coreDeep: '#144B3C', sss: '#A8F5DA',
+        caustic: 'rgba(79, 184, 150, 0.4)', rim: '#EEFFF8', accent: '#64CCA9',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'rose_stardust', name: '玫瑰星尘', short: '星尘', rarity: 'rare', bonus: 440, pullsBase: 4,
+        coreTop: '#FFE0EB', coreMid: '#DB799F', coreDeep: '#611F3D', sss: '#FFC4DB',
+        caustic: 'rgba(219, 121, 159, 0.44)', rim: '#FFF2F7', accent: '#E88EB1',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'obsidian_moon', name: '黑曜月石', short: '月石', rarity: 'rare', bonus: 480, pullsBase: 4,
+        coreTop: '#E2E9F5', coreMid: '#647696', coreDeep: '#171C29', sss: '#C9DAFA',
+        caustic: 'rgba(130, 155, 204, 0.42)', rim: '#F2F6FF', accent: '#98B2DE',
+        metallic: false, iridescent: false
+      },
+      {
+        id: 'supernova_gold', name: '超新星流金', short: '流金', rarity: 'legendary', bonus: 1350, pullsBase: 4,
+        coreTop: '#FFF7DB', coreMid: '#DDA944', coreDeep: '#6E480A', sss: '#FFEFBD',
+        caustic: 'rgba(221, 169, 68, 0.5)', rim: '#FFFDF2', accent: '#F2C568',
+        metallic: true, iridescent: false
+      },
+      DAILY_ITEM
+    ];
+
+    // Hidden Easter Egg (unlisted in codex until unlocked!)
+    const HIDDEN_MATERIAL = {
+      id: 'primordial_opal', name: '原初极光欧泊', short: '欧泊', rarity: 'hidden', bonus: 2800, pullsBase: 4,
+      coreTop: '#FFFFFF', coreMid: '#A5C7FF', coreDeep: '#2C3D6E', sss: '#F2E8FF',
+      caustic: 'rgba(182, 206, 255, 0.52)', rim: '#FFFFFF', accent: '#C6D9FF',
+      metallic: false, iridescent: true, isHidden: true
+    };
+
+    const ACHIEVEMENTS = [
+      { id: 'first_combo5', name: '弹性入门', desc: '首次达成 5 连拉' },
+      { id: 'combo_14', name: '拉丝残影', desc: '单局达成 14 连拉' },
+      { id: 'enter_fever', name: '流金狂热', desc: '触发狂热双倍状态' },
+      { id: 'rare_hit', name: '星云欧皇', desc: '拉爆稀有或传说星云' },
+      { id: 'chain_boom', name: '脉冲链爆', desc: '触发引力连锁反应' },
+      { id: 'greedy_win', name: '引力豪赌', desc: '贪心冲双倍挑战成功' },
+      { id: 'score_4k', name: '星云大师', desc: '单局突破 4,000 分' },
+      { id: 'new_pb', name: '突破奇点', desc: '刷新历史最高纪录' }
+    ];
+
+    /* =========================================================================
+     * 4. PERSISTENT STORAGE & FRIEND CHALLENGE URL PARSING
+     * ========================================================================= */
+    function loadSave() {
+      const fallback = {
+        bestScore: 0,
+        totalRuns: 0,
+        unlockedIds: ['abyss_sapphire'],
+        dailyDates: [],
+        achievements: [],
+        hiddenFound: false,
+        muted: false
+      };
+      try {
+        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return Object.assign(fallback, parsed, {
+          unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : ['abyss_sapphire'],
+          dailyDates: Array.isArray(parsed.dailyDates) ? parsed.dailyDates : [],
+          achievements: Array.isArray(parsed.achievements) ? parsed.achievements : []
+        });
+      } catch (e) { return fallback; }
+    }
+
+    function persistSave() {
+      try { localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+    }
+
+    const saveData = loadSave();
+    const urlParams = new URLSearchParams(window.location.search);
+    const challengeScore = Math.max(0, parseInt(urlParams.get('challenge') || '0', 10) || 0);
+
+    /* =========================================================================
+     * 5. WEBAUDIO VISCOELASTIC NEBULA GEL SYNTHESIS ENGINE
+     * ========================================================================= */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.dry = null;
+        this.wet = null;
+        this.noiseBuf = null;
+        this.muted = !!saveData.muted;
+        this.unlocked = false;
+        this.stretchOsc = null;
+        this.stretchGain = null;
+        this.stretchFilter = null;
+        // Luminous Lydian-Pentatonic cosmic harp scale (Hz)
+        this.scale = [
+          440.00, 493.88, 554.37, 659.25, 739.99, 880.00, 987.77,
+          1108.73, 1318.51, 1479.98, 1760.00, 1975.53, 2217.46, 2637.02
+        ];
+        this.lastSynthLog = [];
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return false;
+          this.ctx = new AC();
+
+          const comp = this.ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.004;
+          comp.release.value = 0.14;
+
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.muted ? 0 : 0.84;
+
+          this.dry = this.ctx.createGain();
+          this.dry.gain.value = 0.86;
+
+          // Lush airy studio space convolution reverb (0.42s decay)
+          const conv = this.ctx.createConvolver();
+          conv.buffer = this._makeImpulse(0.42, 2.5);
+          this.wet = this.ctx.createGain();
+          this.wet.gain.value = 0.24;
+
+          this.dry.connect(comp);
+          conv.connect(this.wet);
+          this.wet.connect(comp);
+          this.reverbInput = conv;
+
+          comp.connect(this.master);
+          this.master.connect(this.ctx.destination);
+          this.noiseBuf = this._makeNoise(0.28);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.unlocked = true;
+        return true;
+      }
+
+      setMuted(m) {
+        this.muted = !!m;
+        saveData.muted = this.muted;
+        persistSave();
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(this.muted ? 0 : 0.84, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      _makeImpulse(dur, decay) {
+        const sr = this.ctx.sampleRate;
+        const len = Math.floor(sr * dur);
+        const buf = this.ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay) * 0.42;
+          }
+        }
+        return buf;
+      }
+
+      _makeNoise(dur) {
+        const sr = this.ctx.sampleRate;
+        const len = Math.floor(sr * dur);
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        return buf;
+      }
+
+      _out(node, sendReverb = true) {
+        node.connect(this.dry);
+        if (sendReverb && this.reverbInput) node.connect(this.reverbInput);
+      }
+
+      _log(type, detail) {
+        this.lastSynthLog.push({ t: performance.now(), type, detail });
+        if (this.lastSynthLog.length > 20) this.lastSynthLog.shift();
+      }
+
+      // Soft viscoelastic gel grab + continuous tension hum
+      playGrab() {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(175, t);
+        osc.frequency.exponentialRampToValueAtTime(265, t + 0.065);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.095, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
+        osc.connect(g);
+        this._out(g, true);
+        osc.start(t);
+        osc.stop(t + 0.092);
+        this._log('grab', {});
+      }
+
+      updateStretchHum(tension) {
+        if (!this.ctx || !this.unlocked || this.muted) return;
+        const t = this.ctx.currentTime;
+        if (tension > 0.08) {
+          if (!this.stretchOsc) {
+            this.stretchOsc = this.ctx.createOscillator();
+            this.stretchFilter = this.ctx.createBiquadFilter();
+            this.stretchGain = this.ctx.createGain();
+            this.stretchOsc.type = 'triangle';
+            this.stretchFilter.type = 'lowpass';
+            this.stretchFilter.Q.value = 3.2;
+            this.stretchGain.gain.value = 0.0005;
+            this.stretchOsc.connect(this.stretchFilter);
+            this.stretchFilter.connect(this.stretchGain);
+            this._out(this.stretchGain, true);
+            this.stretchOsc.start(t);
+          }
+          const clamped = Math.min(1.2, tension);
+          this.stretchOsc.frequency.setTargetAtTime(210 + clamped * 290, t, 0.03);
+          this.stretchFilter.frequency.setTargetAtTime(480 + clamped * 1650, t, 0.03);
+          this.stretchGain.gain.setTargetAtTime(0.035 + clamped * 0.045, t, 0.03);
+        } else {
+          this.stopStretchHum();
+        }
+      }
+
+      stopStretchHum() {
+        if (!this.stretchGain || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        this.stretchGain.gain.setTargetAtTime(0.0001, t, 0.03);
+      }
+
+      // Juicy viscoelastic gel POP + crystalline cosmic chime climbing with combo
+      playSnap(combo, isPerfect, isFever, isCrit) {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const step = Math.min(Math.max(0, combo - 1), this.scale.length - 1);
+        const freq = this.scale[step];
+
+        // Layer 1: Wet elastic gel POP (pitch-bent sine bubble pop)
+        const pop = this.ctx.createOscillator();
+        const pg = this.ctx.createGain();
+        pop.type = 'sine';
+        pop.frequency.setValueAtTime(320 + step * 18, t);
+        pop.frequency.exponentialRampToValueAtTime(920 + step * 35, t + 0.038);
+        pop.frequency.exponentialRampToValueAtTime(520, t + 0.072);
+        pg.gain.setValueAtTime(0.001, t);
+        pg.gain.linearRampToValueAtTime(0.145, t + 0.007);
+        pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.08);
+        pop.connect(pg);
+        this._out(pg, false);
+        pop.start(t);
+        pop.stop(t + 0.088);
+
+        // Layer 2: Silky fine mist air-snap (high-bandpass transient)
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 2.6;
+        bp.frequency.setValueAtTime(2400 + step * 120, t);
+        bp.frequency.exponentialRampToValueAtTime(5200 + step * 140, t + 0.035);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.001, t);
+        ng.gain.linearRampToValueAtTime(isPerfect ? 0.14 : 0.1, t + 0.006);
+        ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.044);
+        src.connect(bp);
+        bp.connect(ng);
+        this._out(ng, true);
+        src.start(t);
+        src.stop(t + 0.05);
+
+        // Layer 3: Cosmic crystal chime pitch staircase
+        const chime = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        chime.type = 'sine';
+        chime.frequency.setValueAtTime(freq, t);
+        cg.gain.setValueAtTime(0.001, t);
+        cg.gain.linearRampToValueAtTime(isPerfect ? 0.16 : 0.125, t + 0.006);
+        cg.gain.exponentialRampToValueAtTime(0.0008, t + (isFever ? 0.24 : 0.17));
+        chime.connect(cg);
+        this._out(cg, true);
+        chime.start(t);
+        chime.stop(t + 0.25);
+
+        // Shimmer 5th / octave harmonic
+        const h = this.ctx.createOscillator();
+        const hg = this.ctx.createGain();
+        h.type = 'triangle';
+        h.frequency.setValueAtTime(freq * (isPerfect ? 1.5 : 2.0), t + 0.008);
+        hg.gain.setValueAtTime(0.001, t + 0.008);
+        hg.gain.linearRampToValueAtTime(isPerfect ? 0.055 : 0.03, t + 0.015);
+        hg.gain.exponentialRampToValueAtTime(0.0008, t + 0.13);
+        h.connect(hg);
+        this._out(hg, true);
+        h.start(t + 0.008);
+        h.stop(t + 0.14);
+
+        // Fever sparkling arpeggio echo
+        if (isFever) {
+          const sp = this.ctx.createOscillator();
+          const sg = this.ctx.createGain();
+          sp.type = 'sine';
+          sp.frequency.setValueAtTime(Math.min(freq * 1.5, 3136), t + 0.032);
+          sg.gain.setValueAtTime(0.001, t + 0.032);
+          sg.gain.linearRampToValueAtTime(0.072, t + 0.038);
+          sg.gain.exponentialRampToValueAtTime(0.0008, t + 0.17);
+          sp.connect(sg);
+          this._out(sg, true);
+          sp.start(t + 0.032);
+          sp.stop(t + 0.18);
+        }
+
+        // Crit golden harmonic ping
+        if (isCrit) {
+          const cr = this.ctx.createOscillator();
+          const crg = this.ctx.createGain();
+          cr.type = 'sine';
+          cr.frequency.setValueAtTime(1760, t + 0.012);
+          cr.frequency.exponentialRampToValueAtTime(2637.02, t + 0.07);
+          crg.gain.setValueAtTime(0.001, t + 0.012);
+          crg.gain.linearRampToValueAtTime(0.11, t + 0.018);
+          crg.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
+          cr.connect(crg);
+          this._out(crg, true);
+          cr.start(t + 0.012);
+          cr.stop(t + 0.23);
+        }
+        this._log('snap', { combo, freq: Math.round(freq), isPerfect, isFever, isCrit });
+      }
+
+      playRebound() {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, t);
+        osc.frequency.exponentialRampToValueAtTime(180, t + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(240, t + 0.14);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.075, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.15);
+        osc.connect(g);
+        this._out(g, true);
+        osc.start(t);
+        osc.stop(t + 0.16);
+      }
+
+      playComboBreak() {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(392, t);
+        osc.frequency.exponentialRampToValueAtTime(210, t + 0.15);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.085, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.165);
+        osc.connect(g);
+        this._out(g, true);
+        osc.start(t);
+        osc.stop(t + 0.175);
+        this._log('combo_break', {});
+      }
+
+      playOrbBurst(rarity) {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const chords = {
+          common: [440, 554.37, 659.25],
+          rare: [493.88, 659.25, 739.99, 987.77],
+          legendary: [440, 554.37, 659.25, 880, 1108.73, 1318.51],
+          hidden: [523.25, 659.25, 783.99, 987.77, 1318.51, 1760]
+        };
+        const notes = chords[rarity] || chords.common;
+        notes.forEach((f, idx) => {
+          const start = t + idx * 0.038;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f, start);
+          const peak = rarity === 'legendary' || rarity === 'hidden' ? 0.125 : 0.092;
+          g.gain.setValueAtTime(0.001, start);
+          g.gain.linearRampToValueAtTime(peak, start + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0008, start + (rarity === 'common' ? 0.28 : 0.48));
+          osc.connect(g);
+          this._out(g, true);
+          osc.start(start);
+          osc.stop(start + 0.5);
+        });
+        this._log('burst', { rarity, notes: notes.length });
+      }
+
+      playChainTick(idx) {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const f = this.scale[Math.min(3 + idx * 2, this.scale.length - 1)];
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.15, t + 0.065);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
+        osc.connect(g);
+        this._out(g, true);
+        osc.start(t);
+        osc.stop(t + 0.17);
+      }
+
+      playHeartbeat(secLeft) {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const intensity = 0.16 + (5 - Math.max(1, secLeft)) * 0.025;
+        [[0, 74, 42, intensity], [0.165, 62, 36, intensity * 0.78]].forEach(([off, f0, f1, amp]) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f0, t + off);
+          osc.frequency.exponentialRampToValueAtTime(f1, t + off + 0.1);
+          g.gain.setValueAtTime(0.001, t + off);
+          g.gain.linearRampToValueAtTime(amp, t + off + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + off + 0.125);
+          osc.connect(g);
+          this._out(g, false);
+          osc.start(t + off);
+          osc.stop(t + off + 0.13);
+        });
+        const tick = this.ctx.createOscillator();
+        const tg = this.ctx.createGain();
+        tick.type = 'sine';
+        tick.frequency.setValueAtTime(1760, t);
+        tg.gain.setValueAtTime(0.001, t);
+        tg.gain.linearRampToValueAtTime(0.045, t + 0.003);
+        tg.gain.exponentialRampToValueAtTime(0.0008, t + 0.025);
+        tick.connect(tg);
+        this._out(tg, true);
+        tick.start(t);
+        tick.stop(t + 0.03);
+        this._log('heartbeat', { secLeft });
+      }
+
+      playUiTap() {
+        if (!this.unlock() || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1280, t);
+        osc.frequency.exponentialRampToValueAtTime(860, t + 0.018);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.06, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.022);
+        osc.connect(g);
+        this._out(g, false);
+        osc.start(t);
+        osc.stop(t + 0.026);
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    /* =========================================================================
+     * 6. TIERED TAPTIC HAPTICS
+     * ========================================================================= */
+    let lastVibeMs = 0;
+    const hapticLog = [];
+    function haptic(level) {
+      const now = performance.now();
+      if (level === 'light' && now - lastVibeMs < 130) return;
+      lastVibeMs = now;
+      const patterns = {
+        light: 8,
+        combo: [10, 26, 14],
+        crit: [14, 22, 22],
+        chain: [12, 20, 16, 20, 28],
+        big: [22, 32, 36, 32, 54]
+      };
+      const pat = patterns[level] || 8;
+      hapticLog.push({ t: now, level, pat });
+      if (hapticLog.length > 20) hapticLog.shift();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(pat); } catch (e) {}
+      }
+    }
+
+    /* =========================================================================
+     * 7. DOM REFERENCES
+     * ========================================================================= */
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const feverAura = document.getElementById('feverAura');
+    const scorePill = document.getElementById('scorePill');
+    const scoreVal = document.getElementById('scoreVal');
+    const timerPill = document.getElementById('timerPill');
+    const timerLabel = document.getElementById('timerLabel');
+    const timerVal = document.getElementById('timerVal');
+    const soundBtn = document.getElementById('soundBtn');
+    const soundIconOn = document.getElementById('soundIconOn');
+    const soundIconOff = document.getElementById('soundIconOff');
+    const islandPill = document.getElementById('islandPill');
+    const islandText = document.getElementById('islandText');
+    const comboStage = document.getElementById('comboStage');
+    const comboNum = document.getElementById('comboNum');
+    const multPill = document.getElementById('multPill');
+    const comboBarFill = document.getElementById('comboBarFill');
+    const riskBanner = document.getElementById('riskBanner');
+    const ghostRuler = document.getElementById('ghostRuler');
+    const ghostFill = document.getElementById('ghostFill');
+    const ghostMarker = document.getElementById('ghostMarker');
+    const nearMissBanner = document.getElementById('nearMissBanner');
+    const orbSwatch = document.getElementById('orbSwatch');
+    const orbName = document.getElementById('orbName');
+    const nextHook = document.getElementById('nextHook');
+    const nextHookDot = document.getElementById('nextHookDot');
+    const nextHookName = document.getElementById('nextHookName');
+    const progressFill = document.getElementById('progressFill');
+
+    const greedyModal = document.getElementById('greedyModal');
+    const greedySub = document.getElementById('greedySub');
+    const greedySafeVal = document.getElementById('greedySafeVal');
+    const greedyRiskVal = document.getElementById('greedyRiskVal');
+    const btnGreedySafe = document.getElementById('btnGreedySafe');
+    const btnGreedyRisk = document.getElementById('btnGreedyRisk');
+
+    const reviveModal = document.getElementById('reviveModal');
+    const reviveCircle = document.getElementById('reviveCircle');
+    const reviveCount = document.getElementById('reviveCount');
+    const reviveSub = document.getElementById('reviveSub');
+    const btnReviveGo = document.getElementById('btnReviveGo');
+    const btnReviveSkip = document.getElementById('btnReviveSkip');
+
+    const resultLayer = document.getElementById('resultLayer');
+    const posterCard = document.getElementById('posterCard');
+    const posterTags = document.getElementById('posterTags');
+    const posterScore = document.getElementById('posterScore');
+    const posterRank = document.getElementById('posterRank');
+    const posterDelta = document.getElementById('posterDelta');
+    const metricCombo = document.getElementById('metricCombo');
+    const metricRelease = document.getElementById('metricRelease');
+    const metricBest = document.getElementById('metricBest');
+    const achStrip = document.getElementById('achStrip');
+    const codexCount = document.getElementById('codexCount');
+    const codexGrid = document.getElementById('codexGrid');
+    const codexHint = document.getElementById('codexHint');
+    const tauntBox = document.getElementById('tauntBox');
+    const btnReplay = document.getElementById('btnReplay');
+    const btnCopy = document.getElementById('btnCopy');
+    const btnShot = document.getElementById('btnShot');
+
+    function syncSoundIcon() {
+      soundBtn.classList.toggle('muted', audio.muted);
+      soundIconOn.style.display = audio.muted ? 'none' : 'block';
+      soundIconOff.style.display = audio.muted ? 'block' : 'none';
+    }
+    syncSoundIcon();
+
+    soundBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.setMuted(!audio.muted);
+      syncSoundIcon();
+      if (!audio.muted) audio.playUiTap();
+    });
+
+    /* =========================================================================
+     * 8. PROCEDURAL SUBTLE DARK STUDIO MICRO-GRAIN
+     * ========================================================================= */
+    const grainCanvas = document.createElement('canvas');
+    grainCanvas.width = 96;
+    grainCanvas.height = 96;
+    const gCtx = grainCanvas.getContext('2d');
+    const gImg = gCtx.createImageData(96, 96);
+    for (let i = 0; i < gImg.data.length; i += 4) {
+      const v = Math.random() > 0.5 ? 255 : 0;
+      gImg.data[i] = v;
+      gImg.data[i + 1] = v;
+      gImg.data[i + 2] = v;
+      gImg.data[i + 3] = Math.floor(Math.random() * 7);
+    }
+    gCtx.putImageData(gImg, 0, 0);
+    let grainPattern = null;
+
+    /* =========================================================================
+     * 9. VIEWPORT & VISCOELASTIC SOFT-BODY STATE
+     * ========================================================================= */
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let orbCX = vw * 0.5;
+    let orbCY = vh * 0.525;
+    let orbBaseR = Math.max(106, Math.min(vw * 0.355, vh * 0.21, 158));
+
+    const RING_N = 36;
+    const ringDisp = new Float32Array(RING_N);
+    const ringVel = new Float32Array(RING_N);
+    const stardust = [];
+    const bgBokeh = [];
+    const fgBokeh = [];
+
+    function initAmbientScene() {
+      stardust.length = 0;
+      for (let i = 0; i < 28; i++) {
+        stardust.push({
+          ang: Math.random() * Math.PI * 2,
+          rad: 0.12 + Math.random() * 0.72,
+          r: 1.2 + Math.random() * 3.4,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.45 + Math.random() * 0.9,
+          alpha: 0.35 + Math.random() * 0.6
+        });
+      }
+      bgBokeh.length = 0;
+      for (let i = 0; i < 16; i++) {
+        bgBokeh.push({
+          x: Math.random() * vw,
+          y: Math.random() * vh,
+          r: 18 + Math.random() * 64,
+          vx: (Math.random() - 0.5) * 9,
+          vy: -4 - Math.random() * 8,
+          alpha: 0.04 + Math.random() * 0.08
+        });
+      }
+      fgBokeh.length = 0;
+      for (let i = 0; i < 5; i++) {
+        fgBokeh.push({
+          x: Math.random() * vw,
+          y: Math.random() * vh,
+          r: 16 + Math.random() * 28,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -10 - Math.random() * 14,
+          alpha: 0.05 + Math.random() * 0.07
+        });
+      }
+    }
+
+    function resize() {
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(vw * dpr);
+      canvas.height = Math.round(vh * dpr);
+      canvas.style.width = vw + 'px';
+      canvas.style.height = vh + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      orbCX = vw * 0.5;
+      orbCY = vh * 0.525;
+      orbBaseR = Math.max(106, Math.min(vw * 0.355, vh * 0.21, 158));
+      grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+    }
+
+    /* =========================================================================
+     * 10. COMPLETE GAME STATE
+     * ========================================================================= */
+    let islandTimer = null;
+    function showIsland(text, gold = false, duration = 2200) {
+      islandText.textContent = text;
+      islandPill.classList.toggle('gold', !!gold);
+      islandPill.classList.add('show');
+      clearTimeout(islandTimer);
+      islandTimer = setTimeout(() => islandPill.classList.remove('show'), duration);
+    }
+
+    const game = {
+      status: 'ready', // 'ready' | 'playing' | 'greedy_modal' | 'revive_modal' | 'ended'
+      timeLeft: CONFIG.ROUND_DURATION,
+      elapsed: 0,
+      overtimeUsed: false,
+      inOvertime: false,
+      score: 0,
+      displayScore: 0,
+      combo: 0,
+      maxCombo: 0,
+      comboTimer: 0,
+      comboTimeout: CONFIG.COMBO_TIMEOUT_BASE,
+      fever: false,
+      pullsTotal: 0,
+      orbsCompleted: 0,
+      orbsSinceRare: 0,
+      firstRunBonusGiven: false,
+      chainCooldown: 0,
+      greedyOffered: false,
+      greedyPot: 0,
+      riskActive: false,
+      riskTimeLeft: 0,
+      riskPullsLeft: 0,
+      riskReward: 0,
+      perfectStreak: 0,
+      slipCount: 0,
+      adaptiveEase: 0, // -0.22 (harder) to +0.32 (easier)
+      orbitAngle: -0.65,
+      currentMat: MATERIALS[0],
+      nextMat: MATERIALS[1],
+      currentIsChain: false,
+      nextIsChain: false,
+      orbPullsDone: 0,
+      orbPullsNeed: 3,
+      orbScale: 1,
+      orbScaleVel: 0,
+      offsetX: 0,
+      offsetY: 0,
+      offsetVelX: 0,
+      offsetVelY: 0,
+      shakeMag: 0,
+      lightShiftX: 0,
+      lightShiftY: 0,
+      targetLightX: 0,
+      targetLightY: 0,
+      lastHeartbeatSec: 6,
+      reviveTimer: CONFIG.REVIVE_WINDOW,
+      greedyAutoTimer: 5.0,
+      fullscreenFlash: 0,
+      fullscreenFlashColor: '255,255,255',
+      runUnlockedIds: [],
+      runAchievements: [],
+      runSawDaily: false,
+      runSawHidden: false,
+      runSawRare: false,
+      runSawLegendary: false,
+      runChainCount: 0,
+      runCritCount: 0,
+      runGreedyWon: false,
+      prevBestAtStart: saveData.bestScore,
+      ghostTarget: 0,
+      ghostSurpassed: false,
+      firstPullDone: false,
+      hintPhase: 0,
+      lastCopyText: '',
+      eventsLog: []
+    };
+
+    // Elastic Stretch Strand Live State
+    const stretch = {
+      active: false,
+      pointerId: null,
+      anchorX: 0,
+      anchorY: 0,
+      tipX: 0,
+      tipY: 0,
+      displayTipX: 0,
+      displayTipY: 0,
+      tension: 0,
+      snappedThisStroke: false,
+      lastSnapMs: 0,
+      totalDragDist: 0,
+      startX: 0,
+      startY: 0
+    };
+
+    const particles = [];
+    const floatingTexts = [];
+    const snappedDrops = [];
+    const shockwaves = [];
+
+    function logEvent(name, data = {}) {
+      game.eventsLog.push({ t: Number(game.elapsed.toFixed(2)), name, ...data });
+      if (game.eventsLog.length > 60) game.eventsLog.shift();
+    }
+
+    /* =========================================================================
+     * 11. 3-TIER RANDOM + PITY + FIRST-RUN GUARANTEE + CHAIN ROLLER
+     * ========================================================================= */
+    function pickNextMaterial(isStarter = false) {
+      if (isStarter) return { mat: MATERIALS[0], isChain: false };
+
+      // First-run guaranteed big win on 2nd Nebula Gel orb
+      if (saveData.totalRuns === 0 && !game.firstRunBonusGiven && game.orbsCompleted === 0) {
+        game.firstRunBonusGiven = true;
+        const isLeg = Math.random() < 0.32;
+        const rares = MATERIALS.filter(m => m.rarity === 'rare');
+        const mat = isLeg ? MATERIALS.find(m => m.id === 'supernova_gold')
+          : (Math.random() < 0.4 ? DAILY_ITEM : rares[Math.floor(Math.random() * rares.length)]);
+        game.orbsSinceRare = 0;
+        return { mat: mat || MATERIALS[4], isChain: game.chainCooldown <= 0 };
+      }
+
+      // Hidden Easter Egg (fixed 0.5%)
+      if (Math.random() < CONFIG.PROB_HIDDEN) {
+        game.orbsSinceRare = 0;
+        return { mat: HIDDEN_MATERIAL, isChain: false };
+      }
+
+      // Soft + Hard Pity calculation
+      const pRare = CONFIG.PROB_RARE + game.orbsSinceRare * CONFIG.PITY_STEP_RARE;
+      const pLeg = CONFIG.PROB_LEGENDARY + game.orbsSinceRare * CONFIG.PITY_STEP_LEGENDARY;
+      let tier = 'common';
+
+      if (game.orbsSinceRare >= CONFIG.PITY_HARD_CAP) {
+        tier = Math.random() < 0.24 ? 'legendary' : 'rare';
+      } else {
+        const r = Math.random();
+        if (r < pLeg) tier = 'legendary';
+        else if (r < pLeg + pRare) tier = 'rare';
+        else tier = 'common';
+      }
+
+      let mat;
+      if (tier === 'legendary') {
+        mat = MATERIALS.find(m => m.id === 'supernova_gold');
+        game.orbsSinceRare = 0;
+      } else if (tier === 'rare') {
+        const rares = MATERIALS.filter(m => m.rarity === 'rare');
+        mat = Math.random() < 0.36 ? DAILY_ITEM : rares[Math.floor(Math.random() * rares.length)];
+        game.orbsSinceRare = 0;
+      } else {
+        const commons = MATERIALS.filter(m => m.rarity === 'common' && m.id !== game.currentMat.id);
+        mat = commons[Math.floor(Math.random() * commons.length)] || MATERIALS[0];
+        game.orbsSinceRare++;
+      }
+
+      const isChain = game.chainCooldown <= 0 && game.orbsCompleted >= 1 && (Math.random() < CONFIG.CHAIN_PROB + (game.elapsed > 10 ? 0.08 : 0));
+      return { mat, isChain };
+    }
+
+    function computePullsNeeded(mat) {
+      let base = mat.pullsBase || 3;
+      if (game.elapsed >= 10 && game.elapsed < 20) base += 1;
+      if (game.adaptiveEase >= 0.16) base = Math.max(2, base - 1);
+      if (game.adaptiveEase <= -0.16) base = Math.min(6, base + 1);
+      return base;
+    }
+
+    function currentSnapThreshold() {
+      const phaseFactor = game.elapsed >= 20 ? 0.94 : (game.elapsed >= 10 ? 1.04 : 0.96);
+      return Math.max(66, Math.min(112, CONFIG.PULL_SNAP_DIST_BASE * phaseFactor * (1 - game.adaptiveEase * 0.45)));
+    }
+
+    /* =========================================================================
+     * 12. ACHIEVEMENTS & CODEX UNLOCKING
+     * ========================================================================= */
+    function unlockCodex(mat) {
+      if (!mat) return;
+      if (mat.isHidden) {
+        game.runSawHidden = true;
+        if (!saveData.hiddenFound) {
+          saveData.hiddenFound = true;
+          game.runUnlockedIds.push(mat.id);
+          persistSave();
+          showIsland(`隐藏彩蛋解锁 · ${mat.name}！`, true, 2800);
+        }
+        return;
+      }
+      if (mat.isDaily) {
+        game.runSawDaily = true;
+        if (!saveData.dailyDates.includes(DAILY_ITEM.dateKey)) {
+          saveData.dailyDates.push(DAILY_ITEM.dateKey);
+        }
+      }
+      if (!saveData.unlockedIds.includes(mat.id)) {
+        saveData.unlockedIds.push(mat.id);
+        game.runUnlockedIds.push(mat.id);
+        persistSave();
+        const tag = mat.isDaily ? `${DAILY_ITEM.dateLabel} · ${mat.name}` : mat.name;
+        showIsland(`解锁新星云 · ${tag}`, mat.rarity !== 'common', 2400);
+      }
+    }
+
+    function grantAchievement(id) {
+      if (saveData.achievements.includes(id)) return;
+      const ach = ACHIEVEMENTS.find(a => a.id === id);
+      if (!ach) return;
+      saveData.achievements.push(id);
+      game.runAchievements.push(ach);
+      persistSave();
+      showIsland(`成就达成 · ${ach.name}`, true, 2300);
+      logEvent('achievement', { id, name: ach.name });
+    }
+
+    /* =========================================================================
+     * 13. VISUAL SPAWNERS
+     * ========================================================================= */
+    function spawnParticles(x, y, mat, count, speedMult = 1, goldMode = false) {
+      for (let i = 0; i < count; i++) {
+        if (particles.length >= CONFIG.MAX_PARTICLES) particles.shift();
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (80 + Math.random() * 250) * speedMult;
+        particles.push({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y + (Math.random() - 0.5) * 26,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          r: 2.2 + Math.random() * 6.2,
+          alpha: 0.94,
+          life: 0.45 + Math.random() * 0.45,
+          maxLife: 0.9,
+          color: goldMode ? '#F6DDA2' : (Math.random() < 0.35 ? mat.rim : mat.coreMid),
+          highlight: mat.sss,
+          star: Math.random() < 0.45,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 9
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, style = 'normal') {
+      if (floatingTexts.length >= 4) floatingTexts.shift();
+      let tx = Math.max(76, Math.min(vw - 76, x + (Math.random() - 0.5) * 34));
+      let ty = Math.max(166, Math.min(vh - 180, y));
+      for (let i = 0; i < floatingTexts.length; i++) {
+        const other = floatingTexts[i];
+        if (Math.abs(other.y - ty) < 28 && Math.abs(other.x - tx) < 110) ty -= 32;
+      }
+      floatingTexts.push({
+        x: tx,
+        y: Math.max(158, ty),
+        vy: -78,
+        text,
+        style,
+        life: 0.7,
+        maxLife: 0.7,
+        scale: 0.55
+      });
+    }
+
+    function spawnSnappedDrop(x, y, angle, mat) {
+      if (snappedDrops.length >= CONFIG.MAX_DROPS) snappedDrops.shift();
+      const spd = 220 + Math.random() * 140;
+      snappedDrops.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 65,
+        r: 18 + Math.random() * 14,
+        wobblePhase: Math.random() * Math.PI * 2,
+        rot: angle,
+        mat,
+        life: 0.65,
+        maxLife: 0.65
+      });
+    }
+
+    function spawnShockwave(x, y, color, maxR) {
+      shockwaves.push({ x, y, r: orbBaseR * 0.42, maxR, color, life: 0.48, maxLife: 0.48 });
+    }
+
+    function triggerFullscreenFlash(rgb, strength = 0.35) {
+      game.fullscreenFlashColor = rgb;
+      game.fullscreenFlash = Math.max(game.fullscreenFlash, strength);
+    }
+
+    /* =========================================================================
+     * 14. VISCOELASTIC RING IMPULSES
+     * ========================================================================= */
+    function pullRingAtAngle(ang, pullMag) {
+      for (let i = 0; i < RING_N; i++) {
+        const va = (i / RING_N) * Math.PI * 2;
+        let diff = va - ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const inf = Math.exp(-(diff * diff) / 0.36);
+        ringVel[i] += inf * pullMag * 28;
+        // Side waist narrows slightly (volume conservation)
+        const perp = Math.abs(Math.sin(diff));
+        ringVel[i] -= perp * pullMag * 6.5;
+      }
+    }
+
+    function recoilSnapImpulse(ang) {
+      for (let i = 0; i < RING_N; i++) {
+        const va = (i / RING_N) * Math.PI * 2;
+        let diff = va - ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const inf = Math.exp(-(diff * diff) / 0.45);
+        // Elastic snap-back inward recoil wave
+        ringVel[i] -= inf * 420;
+        ringVel[i] += Math.cos(2 * diff) * 170;
+      }
+      game.offsetVelX -= Math.cos(ang) * 210;
+      game.offsetVelY -= Math.sin(ang) * 210;
+    }
+
+    /* =========================================================================
+     * 15. CORE PULL-SNAP, COMBO, FEVER, CHAIN & ORB COMPLETION
+     * ========================================================================= */
+    function getComboMultiplier(c) {
+      let base = 1.0;
+      if (c >= 20) base = 3.0;
+      else if (c >= 15) base = 2.5;
+      else if (c >= 10) base = 2.0;
+      else if (c >= 5) base = 1.5;
+      return game.fever ? base * 2 : base;
+    }
+
+    function addScore(pts) {
+      game.score += Math.round(pts);
+      scorePill.classList.remove('bump');
+      void scorePill.offsetWidth;
+      scorePill.classList.add('bump');
+      setTimeout(() => scorePill.classList.remove('bump'), 160);
+
+      if (game.score >= 4000) grantAchievement('score_4k');
+      if (game.ghostTarget > 0 && !game.ghostSurpassed && game.score > game.ghostTarget) {
+        game.ghostSurpassed = true;
+        haptic('big');
+        triggerFullscreenFlash('246, 221, 162', 0.32);
+        const label = challengeScore > 0 ? '已超越好友战绩！' : '刷新历史最高纪录！';
+        showIsland(label, true, 2400);
+        if (challengeScore === 0 && game.prevBestAtStart > 0) grantAchievement('new_pb');
+      }
+      updateGhostUI();
+    }
+
+    function breakCombo(reason = 'timeout') {
+      if (game.combo <= 0 && !game.riskActive) return;
+      const hadFever = game.fever;
+      game.combo = 0;
+      game.comboTimer = 0;
+      game.fever = false;
+      game.perfectStreak = 0;
+      game.slipCount++;
+      game.adaptiveEase = Math.min(0.32, game.adaptiveEase + 0.11);
+
+      feverAura.classList.remove('active');
+      comboStage.classList.remove('active', 'fever');
+      audio.playComboBreak();
+      logEvent('combo_break', { reason, hadFever });
+
+      if (game.riskActive) {
+        game.riskActive = false;
+        riskBanner.classList.remove('show');
+        showIsland('断连清零 · 贪心奖池流失', false, 1900);
+        logEvent('greedy_risk_fail', { reason });
+      }
+    }
+
+    function triggerChainReaction() {
+      game.chainCooldown = CONFIG.CHAIN_COOLDOWN;
+      game.runChainCount++;
+      grantAchievement('chain_boom');
+      haptic('chain');
+      triggerFullscreenFlash('246, 221, 162', 0.38);
+      showIsland('脉冲星核 · 引力连锁爆拉！', true, 2100);
+      logEvent('chain_reaction', { count: game.runChainCount });
+
+      const steps = 5;
+      for (let i = 0; i < steps; i++) {
+        setTimeout(() => {
+          if (game.status !== 'playing') return;
+          const ang = (i / steps) * Math.PI * 2 + 0.35;
+          const px = orbCX + Math.cos(ang) * orbBaseR * 0.9;
+          const py = orbCY + Math.sin(ang) * orbBaseR * 0.9;
+          const pts = Math.round((105 + i * 35) * getComboMultiplier(game.combo));
+          addScore(pts);
+          audio.playChainTick(i);
+          spawnParticles(px, py, game.currentMat, 10, 1.3, true);
+          spawnSnappedDrop(px, py, ang, game.currentMat);
+          spawnShockwave(px, py, 'rgba(246, 221, 162, 0.72)', orbBaseR * 1.25);
+          spawnFloatingText(px, py - 14, `连锁×${i + 2} +${pts}`, 'chain');
+          recoilSnapImpulse(ang);
+          game.shakeMag = Math.max(game.shakeMag, 6.5);
+        }, i * 82);
+      }
+    }
+
+    function executeStretchSnap(tipX, tipY, pullAngle) {
+      if (game.status === 'ready') {
+        game.status = 'playing';
+        logEvent('game_start');
+      }
+      if (game.status !== 'playing') return;
+
+      game.firstPullDone = true;
+      game.pullsTotal++;
+
+      // Check alignment with glowing rotating Orbit Caustic Arc (wide forgiving sweet-spot; pulling ANY direction always scores!)
+      let angDiff = pullAngle - game.orbitAngle;
+      while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+      while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+      const sweetHalfArc = 0.85 + game.adaptiveEase * 0.65;
+      const isPerfect = Math.abs(angDiff) <= sweetHalfArc;
+
+      if (isPerfect) {
+        game.perfectStreak++;
+        if (game.perfectStreak >= 3) {
+          game.adaptiveEase = Math.max(-0.22, game.adaptiveEase - 0.05);
+        }
+      } else {
+        game.perfectStreak = 0;
+      }
+
+      // Combo & Fever update
+      game.combo++;
+      if (game.combo > game.maxCombo) game.maxCombo = game.combo;
+      game.comboTimer = game.comboTimeout;
+
+      if (game.combo === 5) grantAchievement('first_combo5');
+      if (game.combo === 14) grantAchievement('combo_14');
+
+      const justEnteredFever = !game.fever && game.combo >= CONFIG.FEVER_THRESHOLD;
+      if (justEnteredFever) {
+        game.fever = true;
+        feverAura.classList.add('active');
+        grantAchievement('enter_fever');
+        haptic('big');
+        triggerFullscreenFlash('246, 221, 162', 0.34);
+        showIsland('流金狂热 · 全额双倍积分！', true, 2200);
+        logEvent('fever_enter', { combo: game.combo });
+      }
+
+      // Crit roll (fixed 14%)
+      const isCrit = Math.random() < CONFIG.CRIT_PROB;
+      if (isCrit) game.runCritCount++;
+
+      // Score
+      const basePts = isPerfect ? 96 : 70;
+      const mult = getComboMultiplier(game.combo);
+      const phaseBoost = game.elapsed >= 20 ? 1.25 : 1.0;
+      const totalPts = Math.round(basePts * mult * phaseBoost * (isCrit ? 2 : 1));
+      addScore(totalPts);
+
+      // Zero-latency Audio & Tiered Haptics
+      audio.stopStretchHum();
+      audio.playSnap(game.combo, isPerfect, game.fever, isCrit);
+      if (isCrit) haptic('crit');
+      else if (game.combo % 5 === 0) haptic('combo');
+      else haptic('light');
+
+      // Elastic recoil, snapped translucent gel drop & star burst
+      recoilSnapImpulse(pullAngle);
+      game.shakeMag = Math.max(game.shakeMag, isCrit ? 7.8 : (isPerfect ? 4.4 : 2.8));
+      spawnSnappedDrop(tipX, tipY, pullAngle, game.currentMat);
+      spawnParticles(tipX, tipY, game.currentMat, isCrit ? 16 : (game.fever ? 12 : 8), isCrit ? 1.3 : 1.0, isCrit || game.fever);
+      spawnShockwave(tipX, tipY, isCrit || game.fever ? 'rgba(246, 221, 162, 0.72)' : game.currentMat.caustic, orbBaseR * 0.85);
+
+      const label = isCrit ? `暴击×2 +${totalPts}` : (isPerfect ? `黄金拉丝 +${totalPts}` : `+${totalPts}`);
+      spawnFloatingText(tipX, tipY - 22, label, isCrit ? 'crit' : (game.fever ? 'gold' : (isPerfect ? 'perfect' : 'normal')));
+
+      // Rotate orbit caustic smoothly to invite fresh pull directions
+      game.orbitAngle += 1.45 + Math.random() * 1.1;
+
+      // Greedy Risk Sprint progress
+      if (game.riskActive) {
+        game.riskPullsLeft--;
+        if (game.riskPullsLeft <= 0) {
+          game.riskActive = false;
+          game.runGreedyWon = true;
+          riskBanner.classList.remove('show');
+          addScore(game.riskReward);
+          grantAchievement('greedy_win');
+          audio.playOrbBurst('legendary');
+          haptic('big');
+          triggerFullscreenFlash('246, 221, 162', 0.42);
+          spawnFloatingText(orbCX, orbCY - orbBaseR * 0.72, `翻倍成功 +${game.riskReward}`, 'gold');
+          showIsland(`引力豪赌成功 · 入账 +${game.riskReward} 分！`, true, 2400);
+          logEvent('greedy_risk_win', { reward: game.riskReward });
+        } else {
+          riskBanner.textContent = `冲双倍中 · 再拉 ${game.riskPullsLeft} 次 (${game.riskTimeLeft.toFixed(1)}s)`;
+        }
+      }
+
+      // Orb completion check
+      game.orbPullsDone++;
+      if (game.orbPullsDone >= game.orbPullsNeed) {
+        completeCurrentOrb();
+      } else {
+        updateProgressUI();
+      }
+      updateComboUI(true);
+    }
+
+    function completeCurrentOrb() {
+      const mat = game.currentMat;
+      const wasChain = game.currentIsChain;
+      game.orbsCompleted++;
+
+      const burstPts = Math.round(mat.bonus * (game.fever ? 1.5 : 1.0) * (1 + Math.min(0.6, game.combo * 0.02)));
+      addScore(burstPts);
+      unlockCodex(mat);
+
+      if (mat.rarity === 'rare') {
+        game.runSawRare = true;
+        grantAchievement('rare_hit');
+      } else if (mat.rarity === 'legendary') {
+        game.runSawLegendary = true;
+        grantAchievement('rare_hit');
+      }
+
+      audio.playOrbBurst(mat.rarity);
+      if (mat.rarity === 'legendary' || mat.rarity === 'hidden') {
+        haptic('big');
+        game.shakeMag = Math.max(game.shakeMag, 11);
+        triggerFullscreenFlash(mat.isHidden ? '195, 215, 255' : '246, 221, 162', 0.48);
+        spawnShockwave(orbCX, orbCY, mat.isHidden ? 'rgba(195, 215, 255, 0.9)' : 'rgba(246, 221, 162, 0.92)', orbBaseR * 2.25);
+        spawnParticles(orbCX, orbCY, mat, 26, 1.48, !mat.isHidden);
+        const tag = mat.isHidden ? `隐藏彩蛋！${mat.name} +${burstPts}` : `传说爆发！${mat.name} +${burstPts}`;
+        spawnFloatingText(orbCX, orbCY - orbBaseR * 0.5, tag, 'gold');
+        showIsland(mat.isHidden ? `极罕见隐藏款 · ${mat.name}！` : `传说星云爆发 · ${mat.name}！`, true, 2600);
+      } else if (mat.rarity === 'rare') {
+        haptic('crit');
+        game.shakeMag = Math.max(game.shakeMag, 7.5);
+        triggerFullscreenFlash('215, 232, 255', 0.26);
+        spawnShockwave(orbCX, orbCY, mat.caustic, orbBaseR * 1.8);
+        spawnParticles(orbCX, orbCY, mat, 18, 1.24, false);
+        const tag = mat.isDaily ? `今日限定 +${burstPts}` : `稀有爆星 +${burstPts}`;
+        spawnFloatingText(orbCX, orbCY - orbBaseR * 0.44, tag, 'gold');
+      } else {
+        haptic('combo');
+        game.shakeMag = Math.max(game.shakeMag, 5);
+        spawnShockwave(orbCX, orbCY, mat.caustic, orbBaseR * 1.5);
+        spawnParticles(orbCX, orbCY, mat, 14, 1.08, false);
+        spawnFloatingText(orbCX, orbCY - orbBaseR * 0.38, `${mat.name} 拉满 +${burstPts}`, 'perfect');
+      }
+
+      logEvent('orb_complete', { id: mat.id, rarity: mat.rarity, bonus: burstPts, chain: wasChain });
+
+      if (wasChain) triggerChainReaction();
+
+      // Advance to pre-previewed next nebula gel with elastic spring pop
+      game.currentMat = game.nextMat;
+      game.currentIsChain = game.nextIsChain;
+      const upcoming = pickNextMaterial(false);
+      game.nextMat = upcoming.mat;
+      game.nextIsChain = upcoming.isChain;
+      game.orbPullsDone = 0;
+      game.orbPullsNeed = computePullsNeeded(game.currentMat);
+      game.orbScale = 0.54;
+      game.orbScaleVel = 5.4;
+
+      if (game.currentIsChain) {
+        showIsland('脉冲星核出现 · 拉满触发引力连锁！', true, 1900);
+      }
+
+      updateProgressUI();
+
+      // Trigger Greedy Choice once per round
+      if (!game.greedyOffered && game.timeLeft <= CONFIG.GREEDY_TRIGGER_TIME && game.timeLeft > 6.5 && !game.inOvertime) {
+        openGreedyModal();
+      }
+    }
+
+    /* =========================================================================
+     * 16. GREEDY CHOICE & 3-SECOND OVERTIME REVIVE MODALS
+     * ========================================================================= */
+    function openGreedyModal() {
+      game.greedyOffered = true;
+      game.status = 'greedy_modal';
+      stretch.active = false;
+      audio.stopStretchHum();
+      const pot = Math.min(1800, Math.max(350, Math.round((350 + game.score * 0.16) / 50) * 50));
+      game.greedyPot = pot;
+      game.greedyAutoTimer = 5.0;
+      greedySub.textContent = `已攒下奖池 +${pot.toLocaleString()} 分。稳稳落袋，或 ${CONFIG.GREEDY_RISK_SECONDS.toFixed(1)} 秒内不断连拉爆 ${CONFIG.GREEDY_RISK_PULLS} 次冲双倍（断连清零）。`;
+      greedySafeVal.textContent = `稳拿 +${pot.toLocaleString()}`;
+      greedyRiskVal.textContent = `冲刺 +${(pot * 2).toLocaleString()}`;
+      greedyModal.classList.add('open');
+      greedyModal.setAttribute('aria-hidden', 'false');
+      audio.playUiTap();
+      logEvent('greedy_open', { pot });
+    }
+
+    function resolveGreedy(takeRisk) {
+      if (game.status !== 'greedy_modal') return;
+      greedyModal.classList.remove('open');
+      greedyModal.setAttribute('aria-hidden', 'true');
+      game.status = 'playing';
+      if (game.combo > 0) game.comboTimer = game.comboTimeout;
+      audio.playUiTap();
+
+      if (!takeRisk) {
+        addScore(game.greedyPot);
+        spawnFloatingText(orbCX, orbCY - 40, `稳收 +${game.greedyPot}`, 'perfect');
+        showIsland(`见好就收 · 稳拿 +${game.greedyPot} 分`, false, 1800);
+        logEvent('greedy_safe', { pot: game.greedyPot });
+      } else {
+        game.riskActive = true;
+        game.riskTimeLeft = CONFIG.GREEDY_RISK_SECONDS;
+        game.riskPullsLeft = CONFIG.GREEDY_RISK_PULLS;
+        game.riskReward = game.greedyPot * 2;
+        riskBanner.textContent = `冲双倍中 · 再拉 ${game.riskPullsLeft} 次 (${game.riskTimeLeft.toFixed(1)}s)`;
+        riskBanner.classList.add('show');
+        showIsland(`冲双倍开始！连拉 ${CONFIG.GREEDY_RISK_PULLS} 次赢 +${game.riskReward}`, true, 1800);
+        logEvent('greedy_risk_start', { reward: game.riskReward });
+      }
+    }
+
+    btnGreedySafe.addEventListener('click', () => resolveGreedy(false));
+    btnGreedyRisk.addEventListener('click', () => resolveGreedy(true));
+
+    function openReviveModal() {
+      game.status = 'revive_modal';
+      stretch.active = false;
+      audio.stopStretchHum();
+      game.reviveTimer = CONFIG.REVIVE_WINDOW;
+      const target = challengeScore > 0 ? challengeScore : saveData.bestScore;
+      if (target > game.score && target - game.score <= 1600) {
+        reviveSub.textContent = `仅差 ${(target - game.score).toLocaleString()} 分就能刷新纪录！立即加时 3 秒冲一波！`;
+      } else {
+        const leftPulls = Math.max(1, game.orbPullsNeed - game.orbPullsDone);
+        reviveSub.textContent = `当前星云只差 ${leftPulls} 拉爆星，立即追加 3 秒超新星冲刺时间！`;
+      }
+      reviveModal.classList.add('open');
+      reviveModal.setAttribute('aria-hidden', 'false');
+      audio.playUiTap();
+      logEvent('revive_open', { score: game.score });
+    }
+
+    function acceptRevive() {
+      if (game.status !== 'revive_modal') return;
+      reviveModal.classList.remove('open');
+      reviveModal.setAttribute('aria-hidden', 'true');
+      game.overtimeUsed = true;
+      game.inOvertime = true;
+      game.timeLeft = CONFIG.OVERTIME_SECONDS;
+      game.lastHeartbeatSec = 4;
+      game.status = 'playing';
+      if (game.combo > 0) game.comboTimer = game.comboTimeout;
+      timerPill.classList.remove('urgent');
+      timerPill.classList.add('overtime');
+      timerLabel.textContent = '加时冲刺';
+      haptic('big');
+      audio.playOrbBurst('rare');
+      triggerFullscreenFlash('246, 221, 162', 0.34);
+      showIsland('+3 秒引力加时 · 全力拉爆！', true, 1800);
+      logEvent('revive_accept');
+    }
+
+    function skipRevive() {
+      if (game.status !== 'revive_modal') return;
+      reviveModal.classList.remove('open');
+      reviveModal.setAttribute('aria-hidden', 'true');
+      finishRound();
+    }
+
+    btnReviveGo.addEventListener('click', acceptRevive);
+    btnReviveSkip.addEventListener('click', skipRevive);
+
+    /* =========================================================================
+     * 17. END-OF-ROUND POSTER, TITLES, TAUNT COPY & COPY LOGIC
+     * ========================================================================= */
+    function getRankTier(score) {
+      if (score >= 9000) return { title: '宇宙弦拨动者', note: '星云弹性已被你拉到极限' };
+      if (score >= 5500) return { title: '引力操控宗师', note: '每一拉都在黄金张力点上' };
+      if (score >= 3000) return { title: '星云塑形大师', note: '顺滑得像液态星光' };
+      if (score >= 1200) return { title: '弹性拉丝小能手', note: '手感已彻底拿捏' };
+      return { title: '佛系搓云见习生', note: '星云刚热完身就结束了' };
+    }
+
+    function buildShareUrl(score) {
+      try {
+        const u = new URL(window.location.href);
+        u.search = '';
+        u.hash = '';
+        u.searchParams.set('challenge', String(score));
+        return u.toString();
+      } catch (e) { return window.location.href; }
+    }
+
+    function finishRound() {
+      game.status = 'ended';
+      stretch.active = false;
+      audio.stopStretchHum();
+      game.riskActive = false;
+      riskBanner.classList.remove('show');
+      feverAura.classList.remove('active', 'urgent');
+      comboStage.classList.remove('active', 'fever');
+      nearMissBanner.classList.remove('show');
+
+      const prevBest = game.prevBestAtStart;
+      const isNewRecord = game.score > prevBest && game.score > 0;
+      if (isNewRecord) {
+        saveData.bestScore = game.score;
+        if (prevBest > 0) grantAchievement('new_pb');
+      }
+      saveData.totalRuns++;
+      persistSave();
+
+      const rank = getRankTier(game.score);
+      const releasePct = Math.min(99, Math.max(18, Math.round(28 + (game.pullsTotal * 1.9) + (game.maxCombo * 1.35))));
+
+      posterCard.classList.toggle('record', isNewRecord);
+      posterScore.textContent = game.score.toLocaleString();
+      posterRank.textContent = rank.title;
+
+      posterDelta.classList.toggle('new-record', isNewRecord || (challengeScore > 0 && game.score > challengeScore));
+      if (challengeScore > 0) {
+        if (game.score > challengeScore) {
+          posterDelta.textContent = `击败好友 +${(game.score - challengeScore).toLocaleString()}`;
+        } else {
+          posterDelta.textContent = `距好友仅差 ${(challengeScore - game.score + 1).toLocaleString()} 分`;
+        }
+      } else if (isNewRecord && prevBest > 0) {
+        posterDelta.textContent = `破纪录 +${(game.score - prevBest).toLocaleString()}`;
+      } else if (prevBest === 0) {
+        posterDelta.textContent = '首局建档成功';
+      } else {
+        posterDelta.textContent = `距纪录仅差 ${(prevBest - game.score + 1).toLocaleString()} 分`;
+      }
+
+      posterTags.innerHTML = '';
+      const dailySeal = document.createElement('span');
+      dailySeal.className = 'poster-seal daily';
+      dailySeal.textContent = game.runSawDaily
+        ? `已得 ${DAILY_ITEM.dateLabel}·${DAILY_ITEM.name}`
+        : `${DAILY_ITEM.dateLabel} · 错过不再有`;
+      posterTags.appendChild(dailySeal);
+
+      if (game.runSawHidden) {
+        const sec = document.createElement('span');
+        sec.className = 'poster-seal secret';
+        sec.textContent = '隐藏彩蛋 · 原初极光欧泊';
+        posterTags.appendChild(sec);
+      }
+
+      metricCombo.textContent = `${game.maxCombo} 连`;
+      metricRelease.textContent = `${releasePct}%`;
+      metricBest.textContent = saveData.bestScore.toLocaleString();
+
+      achStrip.innerHTML = '';
+      if (game.runAchievements.length > 0) {
+        achStrip.classList.add('has-items');
+        game.runAchievements.slice(0, 4).forEach(a => {
+          const el = document.createElement('span');
+          el.className = 'ach-pill';
+          el.textContent = `新成就 · ${a.name}`;
+          achStrip.appendChild(el);
+        });
+      } else {
+        achStrip.classList.remove('has-items');
+      }
+
+      const visibleCodex = saveData.hiddenFound ? [...MATERIALS, HIDDEN_MATERIAL] : MATERIALS;
+      const unlockedStandard = MATERIALS.filter(m => saveData.unlockedIds.includes(m.id)).length;
+      codexCount.textContent = `${unlockedStandard} / ${MATERIALS.length}` + (saveData.hiddenFound ? ' +1 隐藏' : '');
+      codexGrid.classList.toggle('has-secret', !!saveData.hiddenFound);
+      codexGrid.innerHTML = '';
+      const missingNames = [];
+      visibleCodex.forEach(m => {
+        const isUnlocked = m.isHidden ? saveData.hiddenFound : saveData.unlockedIds.includes(m.id);
+        if (!isUnlocked && !m.isHidden) missingNames.push(m.name);
+        const item = document.createElement('div');
+        item.className = 'codex-item';
+        const orb = document.createElement('div');
+        orb.className = 'codex-orb ' + (isUnlocked ? 'unlocked' : 'locked');
+        if (game.runUnlockedIds.includes(m.id)) orb.classList.add('new-unlock');
+        if (isUnlocked) {
+          orb.style.background = m.iridescent
+            ? 'linear-gradient(135deg, #FFFFFF, #A5C7FF, #F8D4EC, #5B8CE0)'
+            : `radial-gradient(circle at 32% 28%, ${m.coreTop}, ${m.coreMid} 56%, ${m.coreDeep})`;
+        } else {
+          orb.textContent = '?';
+        }
+        const nm = document.createElement('span');
+        nm.className = 'codex-name';
+        nm.textContent = isUnlocked ? m.short : '未解锁';
+        item.appendChild(orb);
+        item.appendChild(nm);
+        codexGrid.appendChild(item);
+      });
+
+      if (missingNames.length === 0) {
+        codexHint.textContent = '全星云图鉴已集齐！今日限定款已收入囊中';
+      } else {
+        codexHint.textContent = `图鉴仅差「${missingNames[0]}」${missingNames.length > 1 ? `等 ${missingNames.length} 款` : ''}即可集齐`;
+      }
+
+      const shareUrl = buildShareUrl(game.score);
+      const nearGap = prevBest > game.score ? (prevBest - game.score + 1) : (100 - releasePct);
+      let displayTaunt = '';
+      if (challengeScore > 0 && game.score > challengeScore) {
+        displayTaunt = `刚在《星云捏捏》30秒拉出 ${game.score.toLocaleString()} 分（最高${game.maxCombo}连拉），把你 ${challengeScore.toLocaleString()} 分直接反超了！不服点链接再战`;
+      } else if (isNewRecord && prevBest > 0) {
+        displayTaunt = `我在《星云捏捏》30秒刷出新纪录 ${game.score.toLocaleString()} 分（${rank.title}，最高${game.maxCombo}连拉，解压度${releasePct}%），你手比我稳吗？`;
+      } else if (prevBest > game.score) {
+        displayTaunt = `离破纪录就差 ${nearGap.toLocaleString()} 分！30秒拉出 ${game.score.toLocaleString()} 分（最高${game.maxCombo}连拉，解压度${releasePct}%），你敢对着我的分数拉吗？`;
+      } else {
+        displayTaunt = `30秒拉出 ${game.score.toLocaleString()} 分，解压度冲到 ${releasePct}% 仅差 ${100 - releasePct}% 满格！称号「${rank.title}」，你手比我稳吗？`;
+      }
+      game.lastCopyText = `${displayTaunt} ${shareUrl}`;
+      tauntBox.textContent = displayTaunt;
+
+      if (isNewRecord) {
+        audio.playOrbBurst('legendary');
+        haptic('big');
+      } else {
+        audio.playOrbBurst('rare');
+      }
+
+      btnCopy.textContent = '一键复制文案';
+      resultLayer.classList.remove('screenshot-mode');
+      resultLayer.classList.add('open');
+      resultLayer.setAttribute('aria-hidden', 'false');
+      logEvent('round_end', { score: game.score, maxCombo: game.maxCombo, isNewRecord });
+    }
+
+    async function copyChallengeText() {
+      audio.playUiTap();
+      haptic('light');
+      const text = game.lastCopyText;
+      let ok = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (e) { ok = false; }
+      if (!ok) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) { ok = false; }
+      }
+      btnCopy.textContent = ok ? '已复制 · 发给好友' : '长按上方文案复制';
+      logEvent('copy_taunt', { ok });
+      setTimeout(() => { btnCopy.textContent = '一键复制文案'; }, 2400);
+    }
+
+    let shotTimeout = null;
+    function toggleScreenshotMode() {
+      audio.playUiTap();
+      resultLayer.classList.add('screenshot-mode');
+      clearTimeout(shotTimeout);
+      shotTimeout = setTimeout(() => resultLayer.classList.remove('screenshot-mode'), 4200);
+    }
+    resultLayer.addEventListener('click', (e) => {
+      if (resultLayer.classList.contains('screenshot-mode') && e.target !== btnShot) {
+        resultLayer.classList.remove('screenshot-mode');
+        clearTimeout(shotTimeout);
+      }
+    });
+
+    btnCopy.addEventListener('click', (e) => { e.stopPropagation(); copyChallengeText(); });
+    btnShot.addEventListener('click', (e) => { e.stopPropagation(); toggleScreenshotMode(); });
+    btnReplay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.playUiTap();
+      haptic('light');
+      resetRound();
+    });
+
+    /* =========================================================================
+     * 18. HUD UPDATE HELPERS
+     * ========================================================================= */
+    function updateComboUI(bump = false) {
+      if (game.combo <= 0) {
+        comboStage.classList.remove('active', 'fever');
+        return;
+      }
+      comboStage.classList.add('active');
+      comboStage.classList.toggle('fever', game.fever);
+      comboNum.textContent = String(game.combo);
+      const m = getComboMultiplier(game.combo);
+      multPill.textContent = game.fever ? `狂热 ×${m.toFixed(1).replace('.0', '')}` : `×${m.toFixed(1)}`;
+      if (bump) {
+        comboNum.classList.remove('pop');
+        void comboNum.offsetWidth;
+        comboNum.classList.add('pop');
+        setTimeout(() => comboNum.classList.remove('pop'), 130);
+      }
+    }
+
+    function updateProgressUI() {
+      const m = game.currentMat;
+      orbSwatch.style.background = m.iridescent
+        ? 'linear-gradient(135deg, #FFFFFF, #A5C7FF, #F8D4EC)'
+        : `radial-gradient(circle at 30% 25%, ${m.coreTop}, ${m.coreMid} 58%, ${m.coreDeep})`;
+
+      let prefix = '';
+      if (m.isHidden) prefix = '隐藏 · ';
+      else if (m.isDaily) prefix = '今日限定 · ';
+      else if (m.rarity === 'legendary') prefix = '传说 · ';
+      else if (m.rarity === 'rare') prefix = '稀有 · ';
+      orbName.textContent = prefix + m.name + (game.currentIsChain ? ' [脉冲核]' : '');
+
+      const ratio = Math.min(1, game.orbPullsDone / Math.max(1, game.orbPullsNeed));
+      progressFill.style.width = `${Math.round(ratio * 100)}%`;
+      progressFill.style.background = m.metallic
+        ? 'var(--gold-grad)'
+        : `linear-gradient(90deg, ${m.coreMid}, ${m.coreTop})`;
+
+      // Next-Hook preview appears when >= 50% complete
+      if (ratio >= 0.5) {
+        const nm = game.nextMat;
+        nextHookDot.style.background = nm.iridescent
+          ? 'linear-gradient(135deg, #FFFFFF, #A5C7FF)'
+          : `radial-gradient(circle at 30% 30%, ${nm.coreTop}, ${nm.coreMid})`;
+        const rarityTag = nm.rarity === 'legendary' ? '传说·' : (nm.isDaily ? '限定·' : (nm.rarity === 'rare' ? '稀有·' : ''));
+        nextHookName.textContent = nm.isHidden ? '神秘闪光' : (rarityTag + nm.short);
+        nextHook.classList.add('show');
+      } else {
+        nextHook.classList.remove('show');
+      }
+
+      const leftPulls = game.orbPullsNeed - game.orbPullsDone;
+      if (leftPulls === 1 && game.status === 'playing') {
+        nearMissBanner.textContent = game.currentIsChain
+          ? '差 1 拉引爆脉冲引力连锁！'
+          : (m.rarity === 'legendary' ? '差 1 拉爆出超新星流金大奖！' : '差 1 拉爆星！');
+        nearMissBanner.classList.add('show');
+      } else if (game.ghostTarget > 0 && !game.ghostSurpassed && game.ghostTarget - game.score <= 420 && game.ghostTarget - game.score > 0 && game.status === 'playing') {
+        nearMissBanner.textContent = `距超越仅差 ${(game.ghostTarget - game.score + 1).toLocaleString()} 分！`;
+        nearMissBanner.classList.add('show');
+      } else {
+        nearMissBanner.classList.remove('show');
+      }
+    }
+
+    function updateGhostUI() {
+      let target = game.ghostTarget;
+      let isTierFallback = false;
+      if (target <= 0) {
+        isTierFallback = true;
+        target = game.score < 1200 ? 1200 : (game.score < 3000 ? 3000 : (game.score < 5500 ? 5500 : 9000));
+      }
+      ghostRuler.classList.add('visible');
+      const surpassed = !isTierFallback && game.score > target;
+      ghostRuler.classList.toggle('surpassed', surpassed);
+      const pct = Math.min(100, Math.round((game.score / (target * 1.14)) * 100));
+      ghostFill.style.height = `${pct}%`;
+      const tag = challengeScore > 0 ? '好友' : (isTierFallback ? '段位' : '纪录');
+      if (surpassed) {
+        ghostMarker.textContent = `${tag}+${(game.score - target).toLocaleString()}`;
+      } else {
+        ghostMarker.textContent = `${tag}差${Math.max(1, target - game.score).toLocaleString()}`;
+      }
+    }
+
+    /* =========================================================================
+     * 19. ZERO-COST INSTANT ROUND RESET
+     * ========================================================================= */
+    function resetRound() {
+      resultLayer.classList.remove('open', 'screenshot-mode');
+      resultLayer.setAttribute('aria-hidden', 'true');
+      greedyModal.classList.remove('open');
+      greedyModal.setAttribute('aria-hidden', 'true');
+      reviveModal.classList.remove('open');
+      reviveModal.setAttribute('aria-hidden', 'true');
+
+      game.status = 'ready';
+      game.timeLeft = CONFIG.ROUND_DURATION;
+      game.elapsed = 0;
+      game.overtimeUsed = false;
+      game.inOvertime = false;
+      game.score = 0;
+      game.displayScore = 0;
+      game.combo = 0;
+      game.maxCombo = 0;
+      game.comboTimer = 0;
+      game.fever = false;
+      game.pullsTotal = 0;
+      game.orbsCompleted = 0;
+      game.orbsSinceRare = 0;
+      game.firstRunBonusGiven = false;
+      game.chainCooldown = 0;
+      game.greedyOffered = false;
+      game.greedyPot = 0;
+      game.riskActive = false;
+      game.riskTimeLeft = 0;
+      game.riskPullsLeft = 0;
+      game.perfectStreak = 0;
+      game.slipCount = 0;
+      game.adaptiveEase = 0;
+      game.lastHeartbeatSec = 6;
+      game.fullscreenFlash = 0;
+      game.runUnlockedIds = [];
+      game.runAchievements = [];
+      game.runSawDaily = false;
+      game.runSawHidden = false;
+      game.runSawRare = false;
+      game.runSawLegendary = false;
+      game.runChainCount = 0;
+      game.runCritCount = 0;
+      game.runGreedyWon = false;
+      game.prevBestAtStart = saveData.bestScore;
+      game.ghostTarget = challengeScore > 0 ? challengeScore : saveData.bestScore;
+      game.ghostSurpassed = false;
+      game.firstPullDone = false;
+
+      stretch.active = false;
+      stretch.tension = 0;
+      audio.stopStretchHum();
+
+      const first = pickNextMaterial(true);
+      const second = pickNextMaterial(false);
+      game.currentMat = first.mat;
+      game.currentIsChain = first.isChain;
+      game.nextMat = second.mat;
+      game.nextIsChain = second.isChain;
+      game.orbPullsDone = 0;
+      game.orbPullsNeed = computePullsNeeded(game.currentMat);
+      game.orbScale = 0.72;
+      game.orbScaleVel = 4.6;
+
+      ringDisp.fill(0);
+      ringVel.fill(0);
+      particles.length = 0;
+      floatingTexts.length = 0;
+      snappedDrops.length = 0;
+      shockwaves.length = 0;
+      game.eventsLog.length = 0;
+
+      scoreVal.textContent = '0';
+      timerVal.textContent = CONFIG.ROUND_DURATION.toFixed(1);
+      timerLabel.textContent = '倒计时';
+      timerPill.classList.remove('urgent', 'pulse', 'overtime');
+      feverAura.classList.remove('active', 'urgent');
+      riskBanner.classList.remove('show');
+      nearMissBanner.classList.remove('show');
+      updateComboUI(false);
+      updateProgressUI();
+      updateGhostUI();
+
+      if (challengeScore > 0) {
+        showIsland(`好友战绩 ${challengeScore.toLocaleString()} 分 · 拖拉开拉！`, true, 2600);
+      }
+      logEvent('reset_ready');
+    }
+
+    /* =========================================================================
+     * 20. CONTINUOUS ELASTIC DRAG-STRETCH POINTER INPUT (Zero Tap-to-Score)
+     * ========================================================================= */
+    canvas.addEventListener('pointerdown', (e) => {
+      if (game.status !== 'ready' && game.status !== 'playing') return;
+      e.preventDefault();
+      audio.unlock();
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      stretch.active = true;
+      stretch.pointerId = e.pointerId;
+      stretch.startX = stretch.anchorX = stretch.tipX = stretch.displayTipX = e.clientX;
+      stretch.startY = stretch.anchorY = stretch.tipY = stretch.displayTipY = e.clientY;
+      stretch.tension = 0;
+      stretch.snappedThisStroke = false;
+      stretch.totalDragDist = 0;
+
+      // Immediate zero-delay tactile grab dent & liquid grab sound
+      const ang = Math.atan2(e.clientY - orbCY, e.clientX - orbCX);
+      pullRingAtAngle(ang, -12);
+      audio.playGrab();
+      game.targetLightX = (e.clientX - orbCX) / vw;
+      game.targetLightY = (e.clientY - orbCY) / vh;
+    }, { passive: false });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!stretch.active || e.pointerId !== stretch.pointerId) return;
+      if (game.status !== 'ready' && game.status !== 'playing') return;
+      e.preventDefault();
+
+      const x = e.clientX;
+      const y = e.clientY;
+      const stepD = Math.hypot(x - stretch.tipX, y - stretch.tipY);
+      if (stepD < 1.2) return;
+
+      stretch.totalDragDist += stepD;
+      stretch.tipX = x;
+      stretch.tipY = y;
+
+      game.targetLightX = (x - orbCX) / vw;
+      game.targetLightY = (y - orbCY) / vh;
+
+      // Measure elastic pull span from grab anchor (anywhere on screen works — generous single-thumb ergonomics!)
+      const dx = x - stretch.anchorX;
+      const dy = y - stretch.anchorY;
+      const dist = Math.hypot(dx, dy);
+      const snapDist = currentSnapThreshold();
+      const pullAng = Math.atan2(dy, dx);
+
+      stretch.tension = Math.min(1.15, dist / snapDist);
+
+      // Continuous real-time viscoelastic deformation & tension audio follow
+      pullRingAtAngle(pullAng, Math.min(20, stepD * 0.6));
+      game.offsetVelX += dx * 0.08;
+      game.offsetVelY += dy * 0.08;
+      audio.updateStretchHum(stretch.tension);
+
+      const now = performance.now();
+      if (dist >= snapDist && now - stretch.lastSnapMs >= CONFIG.PULL_COOLDOWN_MS) {
+        // Compute snapped gel tip position in world space relative to orb surface
+        const worldTipX = orbCX + Math.cos(pullAng) * (orbBaseR * 0.92 + Math.min(95, dist * 0.62));
+        const worldTipY = orbCY + Math.sin(pullAng) * (orbBaseR * 0.92 + Math.min(95, dist * 0.62));
+        executeStretchSnap(worldTipX, worldTipY, pullAng);
+        stretch.snappedThisStroke = true;
+        stretch.lastSnapMs = now;
+        // Re-anchor smoothly at current finger position so continuous back-and-forth dragging pulls endlessly without lifting!
+        stretch.anchorX = x;
+        stretch.anchorY = y;
+        stretch.tension = 0;
+      }
+    }, { passive: false });
+
+    function endPointer(e) {
+      if (!stretch.active || (e.pointerId !== undefined && e.pointerId !== stretch.pointerId)) return;
+      const dragD = stretch.totalDragDist;
+      const snapped = stretch.snappedThisStroke;
+      const pullAng = Math.atan2(stretch.tipY - stretch.anchorY, stretch.tipX - stretch.anchorX);
+      stretch.active = false;
+      stretch.pointerId = null;
+      stretch.tension = 0;
+      audio.stopStretchHum();
+
+      if (!snapped) {
+        if (dragD >= 22) {
+          // Released mid-stretch before snapping: satisfying elastic rubber-band rebound!
+          recoilSnapImpulse(pullAng);
+          audio.playRebound();
+        } else if (game.status === 'playing') {
+          // Pure tap without dragging NEVER scores
+          if (game.combo >= 3 || game.riskActive) {
+            breakCombo('aborted_tap');
+          } else {
+            showIsland('按住向外拖拉星云凝胶！', false, 1200);
+          }
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerup', endPointer, { passive: true });
+    canvas.addEventListener('pointercancel', endPointer, { passive: true });
+
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (e.target === canvas) e.preventDefault();
+    }, { passive: false });
+
+    /* =========================================================================
+     * 21. SIMULATION & 60FPS APPLE PRO DARK STUDIO RENDERER
+     * ========================================================================= */
+    function stepPhysics(dt) {
+      if (game.status === 'playing') {
+        game.elapsed += dt;
+        game.timeLeft = Math.max(0, game.timeLeft - dt);
+        if (game.chainCooldown > 0) game.chainCooldown = Math.max(0, game.chainCooldown - dt);
+
+        timerVal.textContent = game.timeLeft.toFixed(1);
+        const ceilSec = Math.ceil(game.timeLeft);
+        if (game.timeLeft <= 5.0 && game.timeLeft > 0) {
+          if (!game.inOvertime) {
+            timerPill.classList.add('urgent');
+            if (!game.fever) feverAura.classList.add('urgent');
+          }
+          if (ceilSec < game.lastHeartbeatSec && ceilSec >= 1) {
+            game.lastHeartbeatSec = ceilSec;
+            audio.playHeartbeat(ceilSec);
+            haptic('light');
+            timerPill.classList.remove('pulse');
+            void timerPill.offsetWidth;
+            timerPill.classList.add('pulse');
+            setTimeout(() => timerPill.classList.remove('pulse'), 180);
+          }
+        }
+
+        if (game.combo > 0) {
+          game.comboTimer -= dt;
+          const pct = Math.max(0, game.comboTimer / game.comboTimeout);
+          comboBarFill.style.transform = `scaleX(${pct})`;
+          if (game.comboTimer <= 0) breakCombo('idle_timeout');
+        }
+
+        if (game.riskActive) {
+          game.riskTimeLeft -= dt;
+          if (game.riskTimeLeft <= 0) {
+            breakCombo('risk_timeout');
+          } else {
+            riskBanner.textContent = `冲双倍中 · 再拉 ${game.riskPullsLeft} 次 (${game.riskTimeLeft.toFixed(1)}s)`;
+          }
+        }
+
+        // Guaranteed Greedy Choice fallback
+        if (!game.greedyOffered && game.pullsTotal >= 2 && game.timeLeft <= 12.0 && game.timeLeft > 7.0 && !game.inOvertime) {
+          openGreedyModal();
+        }
+
+        if (game.timeLeft <= 0) {
+          timerVal.textContent = '0.0';
+          if (!game.overtimeUsed) openReviveModal();
+          else finishRound();
+        }
+      } else if (game.status === 'greedy_modal') {
+        game.greedyAutoTimer -= dt;
+        if (game.greedyAutoTimer <= 0) resolveGreedy(false);
+      } else if (game.status === 'revive_modal') {
+        game.reviveTimer = Math.max(0, game.reviveTimer - dt);
+        reviveCount.textContent = String(Math.max(1, Math.ceil(game.reviveTimer)));
+        const frac = game.reviveTimer / CONFIG.REVIVE_WINDOW;
+        reviveCircle.style.strokeDashoffset = String(175.93 * (1 - frac));
+        if (game.reviveTimer <= 0) skipRevive();
+      }
+
+      // Rolling score display
+      if (game.displayScore < game.score) {
+        const diff = game.score - game.displayScore;
+        game.displayScore += Math.max(1, Math.ceil(diff * Math.min(1, dt * 16)));
+        scoreVal.textContent = game.displayScore.toLocaleString();
+      } else if (game.score === 0 && game.displayScore !== 0) {
+        game.displayScore = 0;
+        scoreVal.textContent = '0';
+      }
+
+      // Orbit caustic drift adapts with phase & skill
+      const orbSpd = game.elapsed >= 20 ? 1.5 : (game.elapsed >= 10 ? 1.15 : 0.78);
+      game.orbitAngle += dt * orbSpd * (1 - game.adaptiveEase * 0.55);
+      game.hintPhase += dt * 1.15;
+
+      // Light parallax smoothing
+      game.lightShiftX += (game.targetLightX - game.lightShiftX) * Math.min(1, dt * 8);
+      game.lightShiftY += (game.targetLightY - game.lightShiftY) * Math.min(1, dt * 8);
+      if (!stretch.active) {
+        game.targetLightX *= Math.pow(0.25, dt);
+        game.targetLightY *= Math.pow(0.25, dt);
+      }
+
+      // Soft-body 36-vertex damped spring integration
+      const subDt = Math.min(dt, 0.033) * 0.5;
+      for (let s = 0; s < 2; s++) {
+        for (let i = 0; i < RING_N; i++) {
+          const prev = ringDisp[(i - 1 + RING_N) % RING_N];
+          const next = ringDisp[(i + 1) % RING_N];
+          const f = -ringDisp[i] * 195 + ((prev + next) * 0.5 - ringDisp[i]) * 250;
+          ringVel[i] = (ringVel[i] + f * subDt) * Math.pow(0.065, subDt);
+        }
+        for (let i = 0; i < RING_N; i++) {
+          ringDisp[i] = Math.max(-42, Math.min(46, ringDisp[i] + ringVel[i] * subDt));
+        }
+      }
+
+      const damp = Math.pow(0.045, dt);
+      game.orbScaleVel = (game.orbScaleVel + (1 - game.orbScale) * 230 * dt) * damp;
+      game.orbScale = Math.max(0.42, Math.min(1.26, game.orbScale + game.orbScaleVel * dt));
+
+      game.offsetVelX = (game.offsetVelX - game.offsetX * 150 * dt) * damp;
+      game.offsetVelY = (game.offsetVelY - game.offsetY * 150 * dt) * damp;
+      game.offsetX = Math.max(-34, Math.min(34, game.offsetX + game.offsetVelX * dt));
+      game.offsetY = Math.max(-34, Math.min(34, game.offsetY + game.offsetVelY * dt));
+
+      game.shakeMag *= Math.pow(0.002, dt);
+      if (game.shakeMag < 0.15) game.shakeMag = 0;
+      game.fullscreenFlash = Math.max(0, game.fullscreenFlash - dt * 1.45);
+
+      // Ambient depth bokeh drift
+      bgBokeh.forEach(b => {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < -b.r) { b.y = vh + b.r; b.x = Math.random() * vw; }
+        if (b.x < -b.r) b.x = vw + b.r;
+        if (b.x > vw + b.r) b.x = -b.r;
+      });
+      fgBokeh.forEach(b => {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < -b.r) { b.y = vh + b.r; b.x = Math.random() * vw; }
+      });
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        p.vy += 260 * dt;
+        p.vx *= Math.pow(0.35, dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+      }
+
+      // Snapped flying gel droplets
+      for (let i = snappedDrops.length - 1; i >= 0; i--) {
+        const d = snappedDrops[i];
+        d.life -= dt;
+        if (d.life <= 0) { snappedDrops.splice(i, 1); continue; }
+        d.vy += 380 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.wobblePhase += dt * 18;
+      }
+
+      // Shockwaves
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const w = shockwaves[i];
+        w.life -= dt;
+        if (w.life <= 0) { shockwaves.splice(i, 1); continue; }
+        const p = 1 - w.life / w.maxLife;
+        w.r = orbBaseR * 0.4 + (w.maxR - orbBaseR * 0.4) * (1 - Math.pow(1 - p, 3));
+      }
+
+      // Floating score texts
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const f = floatingTexts[i];
+        f.life -= dt;
+        if (f.life <= 0) { floatingTexts.splice(i, 1); continue; }
+        f.y += f.vy * dt;
+        f.vy *= Math.pow(0.28, dt);
+        f.scale += (1 - f.scale) * Math.min(1, dt * 18);
+      }
+    }
+
+    function traceOrbPath(cx, cy, radius, timeSec, pullAng, pullAmt) {
+      const pts = [];
+      for (let i = 0; i < RING_N; i++) {
+        const ang = (i / RING_N) * Math.PI * 2;
+        const organic = 1 + 0.022 * Math.sin(3 * ang + timeSec * 1.4) + 0.015 * Math.cos(2 * ang - timeSec * 1.1);
+        let stretchBoost = 0;
+        if (pullAmt > 0.01) {
+          let diff = ang - pullAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          // Protruding viscoelastic cone toward thumb + slight narrowing on perpendicular flanks
+          stretchBoost = Math.exp(-(diff * diff) / 0.28) * pullAmt * radius * 0.44
+            - Math.pow(Math.sin(diff), 2) * pullAmt * radius * 0.1;
+        }
+        const r = radius * organic + ringDisp[i] + stretchBoost;
+        pts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+      ctx.beginPath();
+      for (let i = 0; i < RING_N; i++) {
+        const curr = pts[i];
+        const next = pts[(i + 1) % RING_N];
+        const mx = (curr.x + next.x) * 0.5;
+        const my = (curr.y + next.y) * 0.5;
+        if (i === 0) {
+          const prev = pts[RING_N - 1];
+          ctx.moveTo((prev.x + curr.x) * 0.5, (prev.y + curr.y) * 0.5);
+        }
+        ctx.quadraticCurveTo(curr.x, curr.y, mx, my);
+      }
+      ctx.closePath();
+    }
+
+    function render(nowMs) {
+      const t = nowMs * 0.001;
+      const mat = game.currentMat;
+
+      ctx.save();
+      if (game.shakeMag > 0.2) {
+        ctx.translate((Math.random() - 0.5) * game.shakeMag, (Math.random() - 0.5) * game.shakeMag);
+      }
+
+      /* --- LAYER 1: APPLE PRO DARK TITANIUM STUDIO BACKDROP --- */
+      const bgGrad = ctx.createLinearGradient(0, 0, vw * 0.3, vh);
+      if (game.fever) {
+        bgGrad.addColorStop(0, '#191610');
+        bgGrad.addColorStop(0.54, '#211C13');
+        bgGrad.addColorStop(1, '#12100C');
+      } else {
+        bgGrad.addColorStop(0, '#0D1017');
+        bgGrad.addColorStop(0.52, '#141925');
+        bgGrad.addColorStop(1, '#1A2030');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(-16, -16, vw + 32, vh + 32);
+
+      // Subtle overhead-left Apple studio softbox light falloff
+      const softbox = ctx.createRadialGradient(
+        vw * (0.28 + game.lightShiftX * 0.14), vh * (0.2 + game.lightShiftY * 0.1), 8,
+        vw * 0.42, vh * 0.38, Math.max(vw, vh) * 0.72
+      );
+      softbox.addColorStop(0, game.fever ? 'rgba(246, 221, 162, 0.14)' : 'rgba(195, 218, 255, 0.11)');
+      softbox.addColorStop(0.55, 'rgba(130, 155, 200, 0.03)');
+      softbox.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = softbox;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Background out-of-focus bokeh depth motes
+      bgBokeh.forEach(b => {
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0, `rgba(210, 228, 255, ${b.alpha})`);
+        g.addColorStop(1, 'rgba(210, 228, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (grainPattern) {
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+
+      /* --- LAYER 2: TITANIUM PEDESTAL, CONTACT SHADOW & AMBIENT CAUSTIC --- */
+      const breathY = Math.sin(t * 1.9) * 5.0;
+      const cx = orbCX + game.offsetX;
+      const cy = orbCY + game.offsetY + breathY;
+      const R = orbBaseR * game.orbScale;
+
+      // Subtle floating studio reflection disc below orb
+      const caustX = cx + 16 - game.lightShiftX * 30;
+      const caustY = orbCY + orbBaseR * 1.12;
+      ctx.save();
+      ctx.scale(1, 0.28);
+      const cGrad = ctx.createRadialGradient(caustX, caustY / 0.28, 6, caustX, caustY / 0.28, R * 1.18);
+      cGrad.addColorStop(0, mat.caustic);
+      cGrad.addColorStop(0.55, mat.caustic.replace(/[\d.]+\)$/, '0.12)'));
+      cGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cGrad;
+      ctx.beginPath();
+      ctx.arc(caustX, caustY / 0.28, R * 1.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Ground contact shadow
+      ctx.save();
+      ctx.scale(1, 0.24);
+      const shGrad = ctx.createRadialGradient(cx, (orbCY + orbBaseR * 1.08) / 0.24, 6, cx, (orbCY + orbBaseR * 1.08) / 0.24, R * 0.9);
+      shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.56)');
+      shGrad.addColorStop(0.65, 'rgba(0, 0, 0, 0.16)');
+      shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = shGrad;
+      ctx.beginPath();
+      ctx.arc(cx, (orbCY + orbBaseR * 1.08) / 0.24, R * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Next-Hook rising glowing preview aura beneath pedestal when >= 50% progress
+      const prog = game.orbPullsDone / Math.max(1, game.orbPullsNeed);
+      if (prog >= 0.5) {
+        const nm = game.nextMat;
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.68, (prog - 0.45) * 1.2);
+        const ny = orbCY + orbBaseR * 1.04;
+        const ng = ctx.createRadialGradient(orbCX, ny, 6, orbCX, ny, orbBaseR * 0.72);
+        ng.addColorStop(0, nm.coreTop);
+        ng.addColorStop(0.5, nm.coreMid);
+        ng.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.ellipse(orbCX, ny, orbBaseR * 0.65, orbBaseR * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /* --- LAYER 3: SHOCKWAVES & SWEET-SPOT ORBIT CAUSTIC ARC --- */
+      shockwaves.forEach(w => {
+        const a = Math.max(0, w.life / w.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a * 0.8;
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = 2 + a * 5;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Subtle glowing directional Orbit Caustic Arc around orb (invites golden stretch direction!)
+      ctx.save();
+      const sweetArc = 0.72 + game.adaptiveEase * 0.45;
+      ctx.strokeStyle = game.fever ? 'rgba(246, 221, 162, 0.52)' : 'rgba(255, 255, 255, 0.26)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 1.13, game.orbitAngle - sweetArc * 0.5, game.orbitAngle + sweetArc * 0.5);
+      ctx.stroke();
+      // Tiny luminous beacon bead at arc center
+      const bx0 = cx + Math.cos(game.orbitAngle) * R * 1.13;
+      const by0 = cy + Math.sin(game.orbitAngle) * R * 1.13;
+      const bg0 = ctx.createRadialGradient(bx0, by0, 1, bx0, by0, 12);
+      bg0.addColorStop(0, game.fever ? '#FFF6DB' : '#FFFFFF');
+      bg0.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = bg0;
+      ctx.beginPath();
+      ctx.arc(bx0, by0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      /* --- LAYER 4: REAL-TIME VISCOELASTIC METABALL STRETCH BRIDGE + BULB --- */
+      let pullAng = 0;
+      let pullAmt = 0;
+      if (stretch.active && stretch.tension > 0.05) {
+        const dx = stretch.tipX - stretch.anchorX;
+        const dy = stretch.tipY - stretch.anchorY;
+        const dist = Math.hypot(dx, dy);
+        pullAng = Math.atan2(dy, dx);
+        pullAmt = Math.min(1.05, stretch.tension);
+
+        // Smoothly grow viscoelastic metaball neck out from orb body as tension builds 0 -> 1
+        const reach = R * (0.46 + pullAmt * 1.16);
+        const tx = cx + Math.cos(pullAng) * reach;
+        const ty = cy + Math.sin(pullAng) * reach;
+        const tipR = Math.max(15, R * (0.36 - pullAmt * 0.17));
+        const perpX = -Math.sin(pullAng);
+        const perpY = Math.cos(pullAng);
+
+        // Neck waist narrows dramatically as tension approaches snap!
+        const rootSpread = R * (0.52 - pullAmt * 0.16);
+        const waistSpread = Math.max(4.5, R * (0.22 - pullAmt * 0.16));
+        const midX = cx + Math.cos(pullAng) * (reach * 0.62);
+        const midY = cy + Math.sin(pullAng) * (reach * 0.62);
+
+        const r1x = cx + Math.cos(pullAng) * R * 0.55 + perpX * rootSpread;
+        const r1y = cy + Math.sin(pullAng) * R * 0.55 + perpY * rootSpread;
+        const r2x = cx + Math.cos(pullAng) * R * 0.55 - perpX * rootSpread;
+        const r2y = cy + Math.sin(pullAng) * R * 0.55 - perpY * rootSpread;
+
+        const t1x = tx + perpX * tipR * 0.82;
+        const t1y = ty + perpY * tipR * 0.82;
+        const t2x = tx - perpX * tipR * 0.82;
+        const t2y = ty - perpY * tipR * 0.82;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(r1x, r1y);
+        ctx.quadraticCurveTo(midX + perpX * waistSpread, midY + perpY * waistSpread, t1x, t1y);
+        ctx.arc(tx, ty, tipR, pullAng + Math.PI * 0.5, pullAng - Math.PI * 0.5, true);
+        ctx.quadraticCurveTo(midX - perpX * waistSpread, midY - perpY * waistSpread, r2x, r2y);
+        ctx.closePath();
+
+        const strandGrad = ctx.createLinearGradient(cx, cy, tx, ty);
+        strandGrad.addColorStop(0, mat.coreMid);
+        strandGrad.addColorStop(0.55, mat.sss);
+        strandGrad.addColorStop(1, mat.coreTop);
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = strandGrad;
+        ctx.fill();
+
+        // Luminous glass rim & glowing tension core filament inside the stretched neck
+        ctx.strokeStyle = pullAmt > 0.78 ? 'rgba(255, 248, 224, 0.95)' : 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Internal stretched starlight stream flowing through the narrow neck
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(pullAng) * R * 0.6, cy + Math.sin(pullAng) * R * 0.6);
+        ctx.lineTo(tx, ty);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 + pullAmt * 0.55})`;
+        ctx.lineWidth = Math.max(1.2, 4.5 - pullAmt * 2.8);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Tiny bright highlight on pulled gel bulb
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(tx - tipR * 0.28, ty - tipR * 0.28, tipR * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /* --- LAYER 5: HERO MULTI-LAYER TRANSLUCENT NEBULA GEL ORB --- */
+      ctx.save();
+      traceOrbPath(cx, cy, R, t, pullAng, pullAmt);
+
+      // Pass 1: Translucent radial material body aligned to upper-left studio softbox
+      const lx = cx - R * (0.34 - game.lightShiftX * 0.35);
+      const ly = cy - R * (0.38 - game.lightShiftY * 0.35);
+      const bodyGrad = ctx.createRadialGradient(lx, ly, R * 0.06, cx, cy, R * 1.18);
+      if (mat.iridescent) {
+        const sh = Math.sin(t * 2.4) * 0.1;
+        bodyGrad.addColorStop(0, '#FFFFFF');
+        bodyGrad.addColorStop(0.28 + sh, '#CDE8FF');
+        bodyGrad.addColorStop(0.56, '#A6B7FA');
+        bodyGrad.addColorStop(0.82, '#E9B5DA');
+        bodyGrad.addColorStop(1, '#263868');
+      } else if (mat.metallic) {
+        bodyGrad.addColorStop(0, '#FFFDF4');
+        bodyGrad.addColorStop(0.26, '#F8DE94');
+        bodyGrad.addColorStop(0.58, '#CE9832');
+        bodyGrad.addColorStop(0.86, '#6E480A');
+        bodyGrad.addColorStop(1, '#DDA944');
+      } else {
+        bodyGrad.addColorStop(0, mat.coreTop);
+        bodyGrad.addColorStop(0.48, mat.coreMid);
+        bodyGrad.addColorStop(1, mat.coreDeep);
+      }
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // Clip interior nebula optical depth layers
+      ctx.save();
+      ctx.clip();
+
+      // Pass 2: Volumetric Subsurface Scattering (SSS) internal nebula cloud
+      const sssX = cx + R * (0.24 - game.lightShiftX * 0.26);
+      const sssY = cy + R * (0.34 - game.lightShiftY * 0.26);
+      const sssGrad = ctx.createRadialGradient(sssX, sssY, R * 0.06, sssX, sssY, R * 0.94);
+      sssGrad.addColorStop(0, mat.sss);
+      sssGrad.addColorStop(0.52, 'rgba(255,255,255,0.2)');
+      sssGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = sssGrad;
+      ctx.fillRect(cx - R * 1.5, cy - R * 1.5, R * 3, R * 3);
+
+      // Pass 3: Swirled translucent internal nebula mist ribbon
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.22);
+      const swirlGrad = ctx.createLinearGradient(-R, -R * 0.4, R, R * 0.4);
+      swirlGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      swirlGrad.addColorStop(0.45, mat.sss);
+      swirlGrad.addColorStop(0.58, 'rgba(255,255,255,0.45)');
+      swirlGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = swirlGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 0.95, R * 0.34, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+
+      // Pass 4: Pulsar Chain Core starlight emblem (when block triggers chain!)
+      if (game.currentIsChain) {
+        const pulse = 0.68 + 0.32 * Math.sin(t * 7.8);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * 0.85);
+        const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, R * 0.58);
+        cg.addColorStop(0, `rgba(255, 252, 232, ${0.98 * pulse})`);
+        cg.addColorStop(0.48, `rgba(246, 221, 162, ${0.62 * pulse})`);
+        cg.addColorStop(1, 'rgba(246, 221, 162, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const rr = k % 2 === 0 ? R * 0.46 : R * 0.16;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Pass 5: Suspended internal starlight motes & micro-bubbles
+      stardust.forEach(s => {
+        const idx = Math.floor(((s.ang / (Math.PI * 2)) % 1 + 1) % 1 * RING_N) % RING_N;
+        const dShift = ringDisp[idx] * s.rad * 0.5;
+        const a = s.ang + t * 0.12 * s.speed;
+        const sx = cx + Math.cos(a) * (R * s.rad + dShift);
+        const sy = cy + Math.sin(a) * (R * s.rad + dShift);
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 3.4 * s.speed + s.phase);
+        ctx.globalAlpha = s.alpha * twinkle;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r * game.orbScale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Pass 6: Internal depth shading + curved studio softbox glass reflection
+      const innerShade = ctx.createLinearGradient(cx, cy - R, cx, cy + R);
+      innerShade.addColorStop(0, 'rgba(255,255,255,0.14)');
+      innerShade.addColorStop(0.62, 'rgba(0,0,0,0)');
+      innerShade.addColorStop(1, 'rgba(4, 8, 18, 0.42)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = innerShade;
+      ctx.fillRect(cx - R * 1.5, cy - R * 1.5, R * 3, R * 3);
+
+      // Curved overhead-left glass dome specular reflection
+      ctx.save();
+      ctx.translate(cx - R * (0.28 - game.lightShiftX * 0.2), cy - R * (0.34 - game.lightShiftY * 0.2));
+      ctx.rotate(-0.52);
+      const specGrad = ctx.createLinearGradient(0, -R * 0.24, 0, R * 0.24);
+      specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+      specGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.24)');
+      specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = specGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 0.44, R * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.beginPath();
+      ctx.ellipse(-R * 0.22, -R * 0.04, R * 0.11, R * 0.052, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Lower-right bounced glass rim light
+      ctx.save();
+      ctx.translate(cx + R * 0.26, cy + R * 0.38);
+      ctx.rotate(-0.48);
+      const bGrad = ctx.createRadialGradient(0, 0, R * 0.03, 0, 0, R * 0.38);
+      bGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+      bGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = bGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 0.38, R * 0.13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore(); // End clip
+
+      // Pass 7: Fresnel Luminous Glass Edge Rim
+      ctx.globalAlpha = 0.82;
+      const rimGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      rimGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.18)');
+      rimGrad.addColorStop(1, mat.metallic ? 'rgba(255, 240, 188, 0.85)' : 'rgba(180, 220, 255, 0.56)');
+      ctx.strokeStyle = rimGrad;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle first-frame interactive outward pull cue (pure visual glint, vanishes on first pull)
+      if (!game.firstPullDone && game.status === 'ready') {
+        const p = (game.hintPhase % 1.9) / 1.9;
+        if (p < 0.78) {
+          const ease = 1 - Math.pow(1 - p / 0.78, 2);
+          const ang = -0.52;
+          const x0 = cx + Math.cos(ang) * R * 0.32;
+          const y0 = cy + Math.sin(ang) * R * 0.32;
+          const x1 = cx + Math.cos(ang) * (R * 0.32 + ease * R * 0.92);
+          const y1 = cy + Math.sin(ang) * (R * 0.32 + ease * R * 0.92);
+          ctx.save();
+          ctx.globalAlpha = Math.sin((p / 0.78) * Math.PI) * 0.82;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+          const hg = ctx.createRadialGradient(x1, y1, 2, x1, y1, 24);
+          hg.addColorStop(0, 'rgba(255,255,255,0.96)');
+          hg.addColorStop(0.45, 'rgba(170,218,255,0.42)');
+          hg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(x1, y1, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      /* --- LAYER 6: SNAPPED FLYING TRANSLUCENT NEBULA GEL DROPLETS --- */
+      snappedDrops.forEach(d => {
+        const a = Math.min(1, (d.life / d.maxLife) * 1.45);
+        const wob = 1 + Math.sin(d.wobblePhase) * 0.16;
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.rot);
+        ctx.scale(wob * 1.25, (1 / wob) * 0.82);
+        ctx.globalAlpha = a * 0.9;
+        const dg = ctx.createRadialGradient(-d.r * 0.3, -d.r * 0.3, 2, 0, 0, d.r);
+        dg.addColorStop(0, d.mat.coreTop);
+        dg.addColorStop(0.55, d.mat.coreMid);
+        dg.addColorStop(1, d.mat.coreDeep);
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.arc(-d.r * 0.32, -d.r * 0.28, d.r * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      /* --- LAYER 7: STARLIGHT & GEL MICRO-PARTICLES --- */
+      particles.forEach(p => {
+        const a = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = a * p.alpha;
+        ctx.fillStyle = p.color;
+        if (p.star) {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.r * 1.5);
+          ctx.lineTo(p.r * 0.45, -p.r * 0.45);
+          ctx.lineTo(p.r * 1.5, 0);
+          ctx.lineTo(p.r * 0.45, p.r * 0.45);
+          ctx.lineTo(0, p.r * 1.5);
+          ctx.lineTo(-p.r * 0.45, p.r * 0.45);
+          ctx.lineTo(-p.r * 1.5, 0);
+          ctx.lineTo(-p.r * 0.45, -p.r * 0.45);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      /* --- LAYER 8: FOREGROUND DEPTH BOKEH & FLOATING SCORE POPUPS --- */
+      fgBokeh.forEach(b => {
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0, `rgba(215, 232, 255, ${b.alpha})`);
+        g.addColorStop(1, 'rgba(215, 232, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      floatingTexts.forEach(f => {
+        const p = f.life / f.maxLife;
+        const alpha = p < 0.28 ? p / 0.28 : 1;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.scale(f.scale, f.scale);
+        ctx.globalAlpha = alpha;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const fontSize = f.style === 'gold' || f.style === 'crit' ? 23 : (f.style === 'chain' ? 21 : 18);
+        ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 12;
+        if (f.style === 'gold' || f.style === 'chain') ctx.fillStyle = '#FAEAC2';
+        else if (f.style === 'crit') ctx.fillStyle = '#FF948D';
+        else if (f.style === 'perfect') ctx.fillStyle = '#FFFFFF';
+        else ctx.fillStyle = 'rgba(225, 238, 255, 0.9)';
+        ctx.fillText(f.text, 0, 0);
+        ctx.restore();
+      });
+
+      if (game.fullscreenFlash > 0.01) {
+        ctx.fillStyle = `rgba(${game.fullscreenFlashColor}, ${game.fullscreenFlash})`;
+        ctx.fillRect(-16, -16, vw + 32, vh + 32);
+      }
+
+      ctx.restore();
+    }
+
+    /* =========================================================================
+     * 22. ANIMATION LOOP & READ-ONLY QA INSPECTOR
+     * ========================================================================= */
+    let lastFrameMs = performance.now();
+    let frameCount = 0;
+    let fpsEstimate = 60;
+    let fpsWindowStart = lastFrameMs;
+
+    function loop(nowMs) {
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
+      lastFrameMs = nowMs;
+
+      frameCount++;
+      if (nowMs - fpsWindowStart >= 500) {
+        fpsEstimate = Math.round((frameCount * 1000) / (nowMs - fpsWindowStart));
+        frameCount = 0;
+        fpsWindowStart = nowMs;
+      }
+
+      stepPhysics(dt);
+      render(nowMs);
+      requestAnimationFrame(loop);
+    }
+
+    Object.defineProperty(window, '__NEBULA_STATE__', {
+      get() {
+        return {
+          status: game.status,
+          score: game.score,
+          timeLeft: Number(game.timeLeft.toFixed(2)),
+          combo: game.combo,
+          maxCombo: game.maxCombo,
+          fever: game.fever,
+          pullsTotal: game.pullsTotal,
+          orbsCompleted: game.orbsCompleted,
+          currentMat: game.currentMat.id,
+          currentRarity: game.currentMat.rarity,
+          currentIsChain: game.currentIsChain,
+          nextMat: game.nextMat.id,
+          stretchTension: Number(stretch.tension.toFixed(2)),
+          overtimeUsed: game.overtimeUsed,
+          greedyOffered: game.greedyOffered,
+          riskActive: game.riskActive,
+          bestScore: saveData.bestScore,
+          unlockedCount: saveData.unlockedIds.length,
+          achievementsCount: saveData.achievements.length,
+          fps: fpsEstimate,
+          audioUnlocked: audio.unlocked,
+          audioMuted: audio.muted,
+          recentAudio: audio.lastSynthLog.slice(-6),
+          recentHaptics: hapticLog.slice(-5),
+          events: game.eventsLog.slice(-15),
+          lastCopyText: game.lastCopyText,
+          orbCenter: { x: Math.round(orbCX), y: Math.round(orbCY), r: Math.round(orbBaseR) }
+        };
+      }
+    });
+
+    /* =========================================================================
+     * 23. BOOTSTRAP
+     * ========================================================================= */
+    window.addEventListener('resize', resize);
+    resize();
+    initAmbientScene();
+    resetRound();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
